@@ -3,11 +3,13 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   jsonb,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -142,6 +144,7 @@ export const roles = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique("roles_organization_id_id_uniq").on(table.organizationId, table.id),
     uniqueIndex("roles_organization_key_uidx").on(
       table.organizationId,
       table.key,
@@ -174,6 +177,10 @@ export const members = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique("members_organization_id_id_uniq").on(
+      table.organizationId,
+      table.id,
+    ),
     index("members_organization_id_idx").on(table.organizationId),
     uniqueIndex("members_organization_user_uidx").on(
       table.organizationId,
@@ -204,6 +211,16 @@ export const memberRoles = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "member_roles_org_member_fk",
+      columns: [table.organizationId, table.memberId],
+      foreignColumns: [members.organizationId, members.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "member_roles_org_role_fk",
+      columns: [table.organizationId, table.roleId],
+      foreignColumns: [roles.organizationId, roles.id],
+    }).onDelete("cascade"),
     uniqueIndex("member_roles_member_role_uidx").on(
       table.memberId,
       table.roleId,
@@ -230,6 +247,16 @@ export const memberWarehouses = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "member_warehouses_org_member_fk",
+      columns: [table.organizationId, table.memberId],
+      foreignColumns: [members.organizationId, members.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "member_warehouses_org_warehouse_fk",
+      columns: [table.organizationId, table.warehouseId],
+      foreignColumns: [warehouses.organizationId, warehouses.id],
+    }).onDelete("cascade"),
     uniqueIndex("member_warehouses_member_warehouse_uidx").on(
       table.memberId,
       table.warehouseId,

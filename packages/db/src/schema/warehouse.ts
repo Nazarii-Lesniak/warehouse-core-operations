@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -44,6 +45,10 @@ export const warehouses = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique("warehouses_organization_id_id_uniq").on(
+      table.organizationId,
+      table.id,
+    ),
     uniqueIndex("warehouses_organization_code_uidx").on(
       table.organizationId,
       table.code,
@@ -122,6 +127,11 @@ export const locations = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique("locations_organization_warehouse_id_uniq").on(
+      table.organizationId,
+      table.warehouseId,
+      table.id,
+    ),
     uniqueIndex("locations_warehouse_code_uidx").on(
       table.warehouseId,
       table.code,
@@ -141,11 +151,11 @@ export const locations = pgTable(
     ),
     check(
       "locations_maximum_weight_grams_check",
-      sql`${table.maximumWeightGrams} IS NULL OR ${table.maximumWeightGrams} >= 0.01`,
+      sql`${table.maximumWeightGrams} IS NULL OR (${table.maximumWeightGrams} <> 'NaN'::numeric AND ${table.maximumWeightGrams} >= 0.01)`,
     ),
     check(
       "locations_maximum_volume_cubic_millimeters_check",
-      sql`${table.maximumVolumeCubicMillimeters} IS NULL OR ${table.maximumVolumeCubicMillimeters} >= 0.01`,
+      sql`${table.maximumVolumeCubicMillimeters} IS NULL OR (${table.maximumVolumeCubicMillimeters} <> 'NaN'::numeric AND ${table.maximumVolumeCubicMillimeters} >= 0.01)`,
     ),
   ],
 );

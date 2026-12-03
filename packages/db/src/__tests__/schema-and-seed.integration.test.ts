@@ -419,4 +419,201 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
       .where(eq(organizations.slug, "invalid-from-location-test"));
     expect(leakedOrgs).toHaveLength(0);
   });
+
+  it("enforces append-only stock_movements, actor attribution retention, scope-qualified foreign keys, and active item completeness", async () => {
+    const [movement] = await db
+      .select({
+        id: stockMovements.id,
+        actorUserId: stockMovements.actorUserId,
+      })
+      .from(stockMovements)
+      .where(eq(stockMovements.organizationId, seededIds.organizationId))
+      .limit(1);
+    expect(movement).toBeDefined();
+    expect(movement?.actorUserId).toBeTruthy();
+
+    let updateCode: string | undefined;
+    try {
+      await db.execute(sql`
+        UPDATE stock_movements
+        SET quantity = quantity + 1
+        WHERE id = ${movement!.id}
+      `);
+    } catch (error) {
+      updateCode = getPostgresErrorCode(error);
+    }
+    expect(updateCode).toBe("42501");
+
+    let deleteMovementCode: string | undefined;
+    try {
+      await db.execute(sql`
+        DELETE FROM stock_movements
+        WHERE id = ${movement!.id}
+      `);
+    } catch (error) {
+      deleteMovementCode = getPostgresErrorCode(error);
+    }
+    expect(deleteMovementCode).toBe("42501");
+
+    let deleteUserCode: string | undefined;
+    try {
+      await db.execute(sql`
+        DELETE FROM users
+        WHERE id = ${movement!.actorUserId}
+      `);
+    } catch (error) {
+      deleteUserCode = getPostgresErrorCode(error);
+    }
+    expect(deleteUserCode).toBe("23503");
+
+    // Cross-organization member_roles and cross-warehouse stock_levels are rejected
+    const [otherOrg] = await db
+      .insert(organizations)
+      .values({ name: "Isolation Check Org", slug: `iso-${Date.now()}` })
+      .returning({ id: organizations.id });
+    expect(otherOrg).toBeDefined();
+
+    try {
+      const [otherRole] = await db
+        .insert(roles)
+        .values({
+          organizationId: otherOrg!.id,
+          key: "picker",
+          name: "Picker",
+          isPreset: true,
+          permissions: ["orders.pick"],
+        })
+        .returning({ id: roles.id });
+      const [seededMember] = await db
+        .select({ id: members.id })
+        .from(members)
+        .where(eq(members.organizationId, seededIds.organizationId))
+        .limit(1);
+
+      let crossOrgRoleCode: string | undefined;
+      try {
+        await db.insert(memberRoles).values({
+          organizationId: seededIds.organizationId,
+          memberId: seededMember!.id,
+          roleId: otherRole!.id,
+        });
+      } catch (error) {
+        crossOrgRoleCode = getPostgresErrorCode(error);
+      }
+      expect(crossOrgRoleCode).toBe("23503");
+
+      const [otherWarehouse] = await db
+        .insert(warehouses)
+        .values({
+          organizationId: seededIds.organizationId,
+          code: `WH-OTHER-${Date.now()}`,
+          name: "Other Warehouse",
+        })
+        .returning({ id: warehouses.id });
+      const [seededZone] = await db
+        .select({ id: zones.id })
+        .from(zones)
+        .where(eq(zones.warehouseId, seededIds.warehouseId))
+        .limit(1);
+      const [otherLocation] = await db
+        .insert(locations)
+        .values({
+          organizationId: seededIds.organizationId,
+          warehouseId: otherWarehouse!.id,
+          zoneId: seededZone!.id,
+          code: `LOC-OTHER-${Date.now()}`,
+          kind: "bin",
+        })
+        .returning({ id: locations.id });
+      const [seededItem] = await db
+        .select({ id: items.id })
+        .from(items)
+        .where(eq(items.organizationId, seededIds.organizationId))
+        .limit(1);
+
+      let crossWarehouseStockCode: string | undefined;
+      try {
+        await db.insert(stockLevels).values({
+          organizationId: seededIds.organizationId,
+          warehouseId: seededIds.warehouseId,
+          itemId: seededItem!.id,
+          locationId: otherLocation!.id,
+          onHandQuantity: 5,
+          reservedQuantity: 0,
+        });
+      } catch (error) {
+        crossWarehouseStockCode = getPostgresErrorCode(error);
+      }
+      expect(crossWarehouseStockCode).toBe("23503");
+
+      await db.delete(locations).where(eq(locations.id, otherLocation!.id));
+      await db.delete(warehouses).where(eq(warehouses.id, otherWarehouse!.id));
+    } finally {
+      await db.delete(organizations).where(eq(organizations.id, otherOrg!.id));
+    }
+
+    // Active item requires measurements, photo, and at least one barcode, and rejects NaN
+    let missingPhotoCode: string | undefined;
+    try {
+      await db.insert(items).values({
+        organizationId: seededIds.organizationId,
+        sku: `NO-PHOTO-${Date.now()}`,
+        name: "Incomplete Active Item",
+        widthMillimeters: 10,
+        heightMillimeters: 10,
+        lengthMillimeters: 10,
+        weightGrams: 10,
+        photoUrl: null,
+        status: "active",
+      });
+    } catch (error) {
+      missingPhotoCode = getPostgresErrorCode(error);
+    }
+    expect(missingPhotoCode).toBe("23514");
+
+    let missingBarcodeCode: string | undefined;
+    try {
+      await db.insert(items).values({
+        organizationId: seededIds.organizationId,
+        sku: `NO-BARCODE-${Date.now()}`,
+        name: "No Barcode Active Item",
+        widthMillimeters: 10,
+        heightMillimeters: 10,
+        lengthMillimeters: 10,
+        weightGrams: 10,
+        photoUrl: "https://res.cloudinary.com/demo/image/upload/v1/wco/test.jpg",
+        status: "active",
+      });
+    } catch (error) {
+      missingBarcodeCode = getPostgresErrorCode(error);
+    }
+    expect(missingBarcodeCode).toBe("23514");
+
+    let nanMeasurementCode: string | undefined;
+    try {
+      await db.execute(sql`
+        INSERT INTO items (organization_id, sku, name, width_millimeters, status)
+        VALUES (${seededIds.organizationId}, ${`NAN-${Date.now()}`}, 'NaN Item', 'NaN'::numeric, 'draft')
+      `);
+    } catch (error) {
+      nanMeasurementCode = getPostgresErrorCode(error);
+    }
+    expect(nanMeasurementCode).toBe("23514");
+
+    const [activeItem] = await db
+      .select({ id: items.id })
+      .from(items)
+      .where(eq(items.sku, "WCO-USB-001"));
+    expect(activeItem).toBeDefined();
+
+    let deleteLastBarcodeCode: string | undefined;
+    try {
+      await db
+        .delete(itemBarcodes)
+        .where(eq(itemBarcodes.itemId, activeItem!.id));
+    } catch (error) {
+      deleteLastBarcodeCode = getPostgresErrorCode(error);
+    }
+    expect(deleteLastBarcodeCode).toBe("23514");
+  });
 });

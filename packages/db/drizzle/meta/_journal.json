@@ -8,6 +8,13 @@
       "when": 1796297248215,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796315701255,
+      "tag": "0001_ledger_and_scope_guards",
+      "breakpoints": true
     }
   ]
 }

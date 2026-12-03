@@ -1,15 +1,16 @@
 import { serve } from "@hono/node-server";
 import { createDb } from "@wco/db";
+import { DEFAULT_LOCAL_DATABASE_URL, loadWorkspaceEnv } from "@wco/db/env";
 import { createApp } from "./app";
 import { createLocalWarehouseHubNamespace } from "./durable-objects/warehouse-hub";
 import { createAuth } from "./modules/auth/auth";
 
+loadWorkspaceEnv();
+
 const port = Number(process.env.PORT ?? 8787);
 const hostname = "127.0.0.1";
 
-const databaseUrl =
-  process.env.DATABASE_URL ??
-  "postgresql://postgres:postgres@localhost:5432/wco";
+const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LOCAL_DATABASE_URL;
 const betterAuthSecret =
   process.env.BETTER_AUTH_SECRET ??
   "local-dev-better-auth-secret-replace-in-production-32bytes";

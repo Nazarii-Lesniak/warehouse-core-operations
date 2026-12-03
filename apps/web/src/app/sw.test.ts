@@ -49,12 +49,12 @@ describe("service worker runtimeCaching configuration", () => {
     );
     expect(matcher(createMatchOptions("/api/v1/auth/"))).toBe(true);
     expect(matcher(createMatchOptions("/api/v1/health"))).toBe(true);
-
-    expect(matcher(createMatchOptions("/api/v1/health/details"))).toBe(false);
-    expect(matcher(createMatchOptions("/api/v1/me"))).toBe(false);
+    expect(matcher(createMatchOptions("/api/v1/me"))).toBe(true);
     expect(
       matcher(createMatchOptions("/api/v1/warehouses/123/ws-ticket")),
-    ).toBe(false);
+    ).toBe(true);
+
+    expect(matcher(createMatchOptions("/api-docs"))).toBe(false);
     expect(matcher(createMatchOptions("/en"))).toBe(false);
   });
 

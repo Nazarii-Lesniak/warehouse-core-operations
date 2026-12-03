@@ -161,7 +161,13 @@ export const requireAuth: MiddlewareHandler<ApiEnv> = async (c, next) => {
       permissions: roles.permissions,
     })
     .from(memberRoles)
-    .innerJoin(roles, eq(memberRoles.roleId, roles.id))
+    .innerJoin(
+      roles,
+      and(
+        eq(memberRoles.roleId, roles.id),
+        eq(roles.organizationId, membershipRow.organization.id),
+      ),
+    )
     .where(
       and(
         eq(memberRoles.organizationId, membershipRow.organization.id),

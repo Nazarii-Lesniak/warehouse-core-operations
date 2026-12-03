@@ -477,7 +477,7 @@ async function upsertCatalogAndCustomers(
         lengthMillimeters: itemSeed.lengthMillimeters,
         weightGrams: itemSeed.weightGrams,
         photoUrl: itemSeed.photoUrl,
-        status,
+        status: "draft",
       })
       .onConflictDoUpdate({
         target: [items.organizationId, items.sku],
@@ -491,7 +491,7 @@ async function upsertCatalogAndCustomers(
           lengthMillimeters: itemSeed.lengthMillimeters,
           weightGrams: itemSeed.weightGrams,
           photoUrl: itemSeed.photoUrl,
-          status,
+          status: "draft",
           updatedAt: params.now,
         },
       })
@@ -506,34 +506,38 @@ async function upsertCatalogAndCustomers(
       await transaction
         .delete(itemBarcodes)
         .where(eq(itemBarcodes.itemId, item.id));
-      continue;
+    } else {
+      await transaction
+        .delete(itemBarcodes)
+        .where(
+          and(
+            eq(itemBarcodes.itemId, item.id),
+            sql`${itemBarcodes.barcode} NOT IN (${sql.join(
+              itemSeed.barcodes.map((barcode) => sql`${barcode}`),
+              sql`, `,
+            )})`,
+          ),
+        );
+
+      for (const barcode of itemSeed.barcodes) {
+        await transaction
+          .insert(itemBarcodes)
+          .values({
+            organizationId: params.organizationId,
+            itemId: item.id,
+            barcode,
+          })
+          .onConflictDoUpdate({
+            target: [itemBarcodes.organizationId, itemBarcodes.barcode],
+            set: { itemId: item.id },
+          });
+      }
     }
 
     await transaction
-      .delete(itemBarcodes)
-      .where(
-        and(
-          eq(itemBarcodes.itemId, item.id),
-          sql`${itemBarcodes.barcode} NOT IN (${sql.join(
-            itemSeed.barcodes.map((barcode) => sql`${barcode}`),
-            sql`, `,
-          )})`,
-        ),
-      );
-
-    for (const barcode of itemSeed.barcodes) {
-      await transaction
-        .insert(itemBarcodes)
-        .values({
-          organizationId: params.organizationId,
-          itemId: item.id,
-          barcode,
-        })
-        .onConflictDoUpdate({
-          target: [itemBarcodes.organizationId, itemBarcodes.barcode],
-          set: { itemId: item.id },
-        });
-    }
+      .update(items)
+      .set({ status, updatedAt: params.now })
+      .where(eq(items.id, item.id));
   }
 
   for (const customerSeed of params.customersSeed) {

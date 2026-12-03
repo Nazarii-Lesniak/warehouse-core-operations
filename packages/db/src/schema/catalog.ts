@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -60,6 +61,7 @@ export const items = pgTable(
       .defaultNow(),
   },
   (table) => [
+    unique("items_organization_id_id_uniq").on(table.organizationId, table.id),
     uniqueIndex("items_organization_sku_uidx").on(
       table.organizationId,
       table.sku,
@@ -69,23 +71,27 @@ export const items = pgTable(
     check("items_price_cents_check", sql`${table.priceCents} >= 0`),
     check(
       "items_width_millimeters_check",
-      sql`${table.widthMillimeters} IS NULL OR ${table.widthMillimeters} >= 0.01`,
+      sql`${table.widthMillimeters} IS NULL OR (${table.widthMillimeters} <> 'NaN'::numeric AND ${table.widthMillimeters} >= 0.01)`,
     ),
     check(
       "items_height_millimeters_check",
-      sql`${table.heightMillimeters} IS NULL OR ${table.heightMillimeters} >= 0.01`,
+      sql`${table.heightMillimeters} IS NULL OR (${table.heightMillimeters} <> 'NaN'::numeric AND ${table.heightMillimeters} >= 0.01)`,
     ),
     check(
       "items_length_millimeters_check",
-      sql`${table.lengthMillimeters} IS NULL OR ${table.lengthMillimeters} >= 0.01`,
+      sql`${table.lengthMillimeters} IS NULL OR (${table.lengthMillimeters} <> 'NaN'::numeric AND ${table.lengthMillimeters} >= 0.01)`,
     ),
     check(
       "items_weight_grams_check",
-      sql`${table.weightGrams} IS NULL OR ${table.weightGrams} >= 0.01`,
+      sql`${table.weightGrams} IS NULL OR (${table.weightGrams} <> 'NaN'::numeric AND ${table.weightGrams} >= 0.01)`,
     ),
     check(
       "items_status_check",
       sql`${table.status} IN ('draft', 'active', 'archived')`,
+    ),
+    check(
+      "items_active_fields_check",
+      sql`${table.status} <> 'active' OR (${table.widthMillimeters} IS NOT NULL AND ${table.heightMillimeters} IS NOT NULL AND ${table.lengthMillimeters} IS NOT NULL AND ${table.weightGrams} IS NOT NULL AND ${table.photoUrl} IS NOT NULL AND btrim(${table.photoUrl}) <> '')`,
     ),
   ],
 );

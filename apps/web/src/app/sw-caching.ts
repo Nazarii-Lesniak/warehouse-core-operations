@@ -2,11 +2,11 @@ import { defaultCache } from "@serwist/next/worker";
 import { NetworkOnly, type RuntimeCaching } from "serwist";
 
 /**
- * Returns true for API pathnames whose GET responses must never be cached
- * by the service worker (`/api/v1/auth/*` and `/api/v1/health`).
+ * Returns true for all `/api/*` pathnames so authenticated, session, health,
+ * and tenant responses are never stored in or served from the offline cache.
  */
 export function isUncachedApiPathname(pathname: string): boolean {
-  return pathname.startsWith("/api/v1/auth/") || pathname === "/api/v1/health";
+  return pathname === "/api" || pathname.startsWith("/api/");
 }
 
 /**

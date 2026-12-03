@@ -3,17 +3,56 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { createDb } from "./client";
+import { DEFAULT_LOCAL_DATABASE_URL, loadWorkspaceEnv } from "./env";
 import { migrateDatabase } from "./migrate";
 import { seedDatabase, type SeedDataset } from "./seed";
 
-const DEFAULT_DATABASE_URL =
-  "postgresql://postgres:postgres@localhost:5432/wco";
+const DISPOSABLE_RESET_HOSTNAMES = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  "postgres",
+  "wco-postgres",
+]);
+
+/**
+ * Validates that destructive schema reset is permitted against the target database URL.
+ */
+export function assertDisposableDatabaseResetTarget(databaseUrl: string): void {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Refusing destructive database reset when NODE_ENV is production.",
+    );
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(databaseUrl);
+  } catch {
+    throw new Error("Refusing database reset: invalid DATABASE_URL.");
+  }
+
+  const normalizedHostname = parsedUrl.hostname
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
+
+  if (
+    !DISPOSABLE_RESET_HOSTNAMES.has(normalizedHostname) &&
+    process.env.WCO_ALLOW_DESTRUCTIVE_DB_RESET !== "true"
+  ) {
+    throw new Error(
+      `Refusing destructive database reset on non-local host "${parsedUrl.hostname}". Set WCO_ALLOW_DESTRUCTIVE_DB_RESET=true to override.`,
+    );
+  }
+}
 
 /**
  * Resets disposable dev/CI PostgreSQL schemas, re-runs all Drizzle migrations,
  * and seeds the deterministic baseline dataset.
  */
 export async function resetDatabase(databaseUrl: string): Promise<void> {
+  assertDisposableDatabaseResetTarget(databaseUrl);
+
   const { db, close } = createDb(databaseUrl, "node");
   try {
     await db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
@@ -43,7 +82,8 @@ const isMainModule =
   resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMainModule) {
-  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
+  loadWorkspaceEnv();
+  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LOCAL_DATABASE_URL;
   resetDatabase(databaseUrl)
     .then(() => {
       console.log("Database reset, migrated, and seeded successfully.");

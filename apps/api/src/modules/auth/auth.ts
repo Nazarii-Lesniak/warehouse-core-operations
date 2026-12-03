@@ -309,14 +309,32 @@ export function createAuth(config: AuthModuleConfig) {
       user: {
         create: {
           after: async (createdUser) => {
-            await provisionOwnerOrganizationIfMissing(config.db, {
-              id: createdUser.id,
-              name: createdUser.name,
-              username:
-                typeof createdUser.username === "string"
-                  ? createdUser.username
-                  : null,
-            });
+            try {
+              await provisionOwnerOrganizationIfMissing(config.db, {
+                id: createdUser.id,
+                name: createdUser.name,
+                username:
+                  typeof createdUser.username === "string"
+                    ? createdUser.username
+                    : null,
+              });
+            } catch (error) {
+              // Remove the unprovisioned auth user when workspace creation fails
+              // so retrying sign-up with the same identity succeeds cleanly.
+              const [existingMembership] = await config.db
+                .select({ id: members.id })
+                .from(members)
+                .where(eq(members.userId, createdUser.id))
+                .limit(1);
+
+              if (!existingMembership) {
+                await config.db
+                  .delete(users)
+                  .where(eq(users.id, createdUser.id));
+              }
+
+              throw error;
+            }
           },
         },
       },

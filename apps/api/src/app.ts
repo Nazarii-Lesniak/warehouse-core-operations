@@ -252,7 +252,9 @@ export function createApp(deps: ApiAppDeps): OpenAPIHono<ApiEnv> {
       );
     }
 
-    const hubId = deps.warehouseHub.idFromName(parsed.data.warehouseId);
+    const hubId = deps.warehouseHub.idFromName(
+      parsed.data.warehouseId.toLowerCase(),
+    );
     const hubStub = deps.warehouseHub.get(hubId);
     return hubStub.fetch(c.req.raw);
   });
@@ -334,7 +336,7 @@ export function createApp(deps: ApiAppDeps): OpenAPIHono<ApiEnv> {
       );
     }
 
-    const hubId = deps.warehouseHub.idFromName(warehouse.id);
+    const hubId = deps.warehouseHub.idFromName(warehouse.id.toLowerCase());
     const hubStub = deps.warehouseHub.get(hubId);
 
     const hubResponse = await hubStub.fetch(

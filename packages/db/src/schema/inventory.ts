@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -49,7 +50,7 @@ export const stockMovements = pgTable(
     quantity: integer("quantity").notNull(),
     type: text("type").$type<StockMovementType>().notNull(),
     actorUserId: text("actor_user_id").references(() => users.id, {
-      onDelete: "set null",
+      onDelete: "restrict",
     }),
     taskId: uuid("task_id"),
     reason: text("reason"),
@@ -58,6 +59,29 @@ export const stockMovements = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "stock_movements_org_item_fk",
+      columns: [table.organizationId, table.itemId],
+      foreignColumns: [items.organizationId, items.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "stock_movements_scope_from_location_fk",
+      columns: [table.organizationId, table.warehouseId, table.fromLocationId],
+      foreignColumns: [
+        locations.organizationId,
+        locations.warehouseId,
+        locations.id,
+      ],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "stock_movements_scope_to_location_fk",
+      columns: [table.organizationId, table.warehouseId, table.toLocationId],
+      foreignColumns: [
+        locations.organizationId,
+        locations.warehouseId,
+        locations.id,
+      ],
+    }).onDelete("restrict"),
     index("stock_movements_warehouse_item_created_idx").on(
       table.warehouseId,
       table.itemId,
@@ -100,6 +124,20 @@ export const stockLevels = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "stock_levels_org_item_fk",
+      columns: [table.organizationId, table.itemId],
+      foreignColumns: [items.organizationId, items.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "stock_levels_scope_location_fk",
+      columns: [table.organizationId, table.warehouseId, table.locationId],
+      foreignColumns: [
+        locations.organizationId,
+        locations.warehouseId,
+        locations.id,
+      ],
+    }).onDelete("restrict"),
     uniqueIndex("stock_levels_item_location_uidx").on(
       table.itemId,
       table.locationId,

@@ -28,6 +28,9 @@ export function createDb(
   }
 
   const pool = new PgPool({ connectionString: databaseUrl });
+  pool.on("error", (error) => {
+    console.error("Unexpected idle PostgreSQL client error:", error);
+  });
   const db = drizzleNode(pool, { schema });
   return {
     db,

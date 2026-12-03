@@ -1,5 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   accounts,
   createDb,
@@ -666,5 +666,67 @@ describe("API foundation integration", () => {
     expect(meBody.user.email).toBe(
       `${trimmedUsername.toLowerCase()}@local.wco.invalid`,
     );
+  });
+
+  it("cleans up unprovisioned user when workspace provisioning fails so retrying sign-up succeeds", async () => {
+    const uniqueTag = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const retryUsername = `retry_${uniqueTag}`;
+
+    const transactionSpy = vi
+      .spyOn(db, "transaction")
+      .mockRejectedValueOnce(new Error("Simulated subscription insert failure"));
+
+    const failedSignUp = await app.request(
+      "http://localhost/api/v1/auth/sign-up/username",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          username: retryUsername,
+          password: "OwnerPassword123!",
+          name: "Retry Owner",
+        }),
+      },
+    );
+    transactionSpy.mockRestore();
+
+    expect(failedSignUp.status).toBeGreaterThanOrEqual(400);
+
+    const orphanedUsers = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.username, retryUsername.toLowerCase()));
+    expect(orphanedUsers).toHaveLength(0);
+
+    const retrySignUp = await app.request(
+      "http://localhost/api/v1/auth/sign-up/username",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          username: retryUsername,
+          password: "OwnerPassword123!",
+          name: "Retry Owner",
+        }),
+      },
+    );
+    expect(retrySignUp.status).toBe(200);
+
+    const cookie = extractSessionCookieHeader(retrySignUp);
+    const meResponse = await app.request("http://localhost/api/v1/me", {
+      headers: { cookie },
+    });
+    expect(meResponse.status).toBe(200);
+    const meBody = (await meResponse.json()) as {
+      user: { id: string; username: string };
+      organization: { id: string };
+      permissions: string[];
+    };
+
+    createdUserIds.push(meBody.user.id);
+    createdOrganizationIds.push(meBody.organization.id);
+
+    expect(meBody.user.username).toBe(retryUsername.toLowerCase());
+    expect(meBody.permissions).toContain(PERMISSIONS.STAFF_MANAGE);
   });
 });

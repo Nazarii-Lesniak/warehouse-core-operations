@@ -1,18 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createDb } from "./client";
+import { DEFAULT_LOCAL_DATABASE_URL, loadWorkspaceEnv } from "./env";
 import { seedDatabase, type SeedDataset } from "./seed";
 
-const DEFAULT_DATABASE_URL =
-  "postgresql://postgres:postgres@localhost:5432/wco";
-
 async function runSeedCli(): Promise<void> {
+  loadWorkspaceEnv();
   const seedJsonUrl = new URL("../../../data/seed.json", import.meta.url);
   const seedData = JSON.parse(
     readFileSync(fileURLToPath(seedJsonUrl), "utf8"),
   ) as SeedDataset;
 
-  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
+  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_LOCAL_DATABASE_URL;
   const { db, close } = createDb(databaseUrl, "node");
   try {
     const result = await seedDatabase(db, seedData);
