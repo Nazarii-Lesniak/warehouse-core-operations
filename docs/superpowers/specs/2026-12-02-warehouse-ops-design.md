@@ -1,6 +1,6 @@
-# Warehouse Ops — Design (working name; project folder `temporary-template` until renamed)
+# Warehouse Core Operations (WCO) — Design
 
-Date: 2026-12-03 · Status: Ready for approval
+Date: 2026-12-03 · Status: Approved · Project: `warehouse-core-operations` (`wco`) · Package scope: `@wco/*`
 
 ## 1. Intent and why
 A portfolio project that proves strong full-stack engineering through a real, firsthand problem. The author worked in logistics from order picker up to managing ~30 warehouse staff and drivers. Pains lived firsthand:

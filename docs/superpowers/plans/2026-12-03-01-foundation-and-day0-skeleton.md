@@ -1,4 +1,4 @@
-# Warehouse Ops — Plan 1: Foundation & Day-0 Skeleton Implementation Plan
+# Warehouse Core Operations (WCO) — Plan 1: Foundation & Day-0 Skeleton Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript (strict), Node 26 (managed via `fnm` locally), pnpm 12, Turborepo, Drizzle ORM, PostgreSQL 17 (`pg_trgm` + Docker locally / Neon serverless WebSocket pool on Workers), Hono + `@hono/zod-openapi` + Scalar, Better Auth (WebCrypto `PBKDF2-SHA256` + Google OAuth), Cloudflare Workers + Durable Objects, Next.js App Router, `next-intl` (`uk`/`en`), Serwist PWA, Tailwind v4, Style Dictionary + W3C Design Tokens, Radix UI (`shadcn/ui` copy-in pattern), Vitest, Playwright, ESLint, GitHub Actions.
 
-**Spec:** [2026-12-02-warehouse-ops-design.md](file:///c:/Users/nazarii/dev/pet/temporary-template/docs/superpowers/specs/2026-12-02-warehouse-ops-design.md) and roadmap [ai_first_project_design_plan.md](file:///C:/Users/nazarii/dev/.artifacts/ai_first_project_design_plan.md).
+**Spec:** [2026-12-02-warehouse-ops-design.md](../specs/2026-12-02-warehouse-ops-design.md) and roadmap `C:\Users\nazarii\dev\.artifacts\ai_first_project_design_plan.md`.
 
 ## Global Constraints
 
@@ -19,7 +19,7 @@
 - UI: light theme only; `uk` and `en` locales from day one; Desk mode responsive on phones; API returns error codes, frontend translates.
 - Workers free CPU limit (~10 ms/request): password hashing MUST use WebCrypto `PBKDF2-SHA256` verified under budget in tests.
 - Neon 1 GB cap: schema and scripts support idempotent `db:seed` / `db:reset` and 90% storage cleanup targeting only technical leftovers + demo org reset.
-- Working package scope: `@warehouse-ops/*` (folder remains `temporary-template` until renamed).
+- Project name & package scope: `warehouse-core-operations` (short: `WCO` / `wco`), workspace package scope `@wco/*`.
 - Local Windows toolchain: Node `v26.13.1` is installed via `fnm`; run Node/pnpm scripts via `fnm exec --using=default -- ...` when `node` is not on the default shell `PATH`.
 
 ## Review Focus
@@ -40,7 +40,7 @@
 - `packages/ui/` — W3C Design Tokens JSON, Style Dictionary build → CSS variables for Tailwind v4 (light theme only), owned Radix/`shadcn/ui` base primitives (`Button`, `Card`, `Badge`).
 - `packages/db/` — Drizzle schema modules (`workspace`, `warehouse`, `catalog`, `inventory`, `billing`), Neon WS + `pg` client factory, SQL migrations (`pg_trgm` + `CHECK` constraints), idempotent `seedDatabase` + CLI (`db:seed`, `db:reset`).
 - `apps/api/` — Cloudflare Worker Hono OpenAPI 3.1 API, WebCrypto PBKDF2 password module, Better Auth (username/password + Google OAuth), permission/tenant middleware, `WarehouseHub` Durable Object (single-use ticket WebSockets), Cron stub.
-- `apps/web/` — Next.js App Router app, `/api/*` first-party proxy rewrite, `next-intl` (`uk`/`en`), Serwist PWA shell + manifest, `@warehouse-ops/ui` token stylesheet, Playwright desktop + mobile smoke tests.
+- `apps/web/` — Next.js App Router app, `/api/*` first-party proxy rewrite, `next-intl` (`uk`/`en`), Serwist PWA shell + manifest, `@wco/ui` token stylesheet, Playwright desktop + mobile smoke tests.
 - `.github/workflows/ci.yml`, `.github/dependabot.yml` — 4-job CI pipeline (`lint-and-typecheck`, `unit-and-integration`, `e2e`, `benchmark`) and dependency security updates.
 
 ---
@@ -108,7 +108,7 @@ git commit -m "docs: add phase 0-4 documentation, architecture ADRs, and seed da
 
 ---
 
-### Task 2: Monorepo Root Config & `@warehouse-ops/shared` (Permissions, Errors & Validators)
+### Task 2: Monorepo Root Config & `@wco/shared` (Permissions, Errors & Validators)
 
 **Files:**
 - Create: `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `eslint.config.mjs`, `.env.example`, `.nvmrc`
@@ -122,7 +122,7 @@ git commit -m "docs: add phase 0-4 documentation, architecture ADRs, and seed da
 
 **Interfaces:**
 - Consumes: none.
-- Produces (`@warehouse-ops/shared`):
+- Produces (`@wco/shared`):
   - `PERMISSIONS` (`readonly` const object) and `type PermissionKey`
   - `PRESET_ROLE_KEYS` (`'manager' | 'administrator' | 'receiver' | 'picker' | 'packer' | 'labeler'`) and `PRESET_ROLE_PERMISSIONS: Record<PresetRoleKey, readonly PermissionKey[]>`
   - `resolveMemberPermissions(rolePermissionSets: ReadonlyArray<ReadonlyArray<PermissionKey>>): ReadonlySet<PermissionKey>`
@@ -154,7 +154,7 @@ In `packages/shared/src/__tests__/validators.test.ts`:
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/shared test`
+Run: `fnm exec --using=default -- pnpm --filter @wco/shared test`
 Expected: FAIL with missing module/export errors.
 
 - [ ] **Step 4: Implement `permissions.ts`, `errors.ts`, `validators.ts`, and `index.ts` in `packages/shared/src/`**
@@ -163,7 +163,7 @@ Implement exact exports matching the `Interfaces` block and Section 10 preset ma
 
 - [ ] **Step 5: Run tests, lint, and typecheck**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/shared test && fnm exec --using=default -- pnpm --filter @warehouse-ops/shared typecheck`
+Run: `fnm exec --using=default -- pnpm --filter @wco/shared test && fnm exec --using=default -- pnpm --filter @wco/shared typecheck`
 Expected: PASS (all tests green, 0 type errors).
 
 - [ ] **Step 6: Commit**
@@ -190,8 +190,8 @@ git commit -m "feat(shared): scaffold monorepo and add permission registry and d
 
 **Interfaces:**
 - Consumes: `tsconfig.base.json`.
-- Produces (`@warehouse-ops/ui`):
-  - Exported stylesheet `@warehouse-ops/ui/tokens.css` (generated from `tokens/core.tokens.json` via Style Dictionary into Tailwind v4 `@theme` + `:root` CSS variables, light theme only)
+- Produces (`@wco/ui`):
+  - Exported stylesheet `@wco/ui/tokens.css` (generated from `tokens/core.tokens.json` via Style Dictionary into Tailwind v4 `@theme` + `:root` CSS variables, light theme only)
   - `cn(...inputs)`
   - `Button`, `Card`, `CardHeader`, `CardTitle`, `CardContent`, `Badge`
 
@@ -208,7 +208,7 @@ In `packages/ui/src/__tests__/tokens.test.ts`:
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/ui test`
+Run: `fnm exec --using=default -- pnpm --filter @wco/ui test`
 Expected: FAIL (`tokens.css` not found).
 
 - [ ] **Step 4: Implement W3C tokens JSON, Style Dictionary config, and base shadcn-pattern components**
@@ -216,11 +216,11 @@ Expected: FAIL (`tokens.css` not found).
 - `packages/ui/tokens/core.tokens.json`: clean W3C DTCG format (`$value`, `$type`) for light-theme neutral surface, text, border, status (`success`, `warning`, `danger`), brand accent, spacing, radii, and font stacks.
 - `packages/ui/style-dictionary.config.mjs`: builds `packages/ui/src/generated/tokens.css` with `:root` custom properties and Tailwind v4 `@theme` mappings.
 - `packages/ui/src/components/{button,card,badge}.tsx`: Radix/CVA components styled exclusively via token-backed utility classes / `var(--...)`.
-- Run `fnm exec --using=default -- pnpm --filter @warehouse-ops/ui build:tokens`.
+- Run `fnm exec --using=default -- pnpm --filter @wco/ui build:tokens`.
 
 - [ ] **Step 5: Run tests and typecheck**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/ui test && fnm exec --using=default -- pnpm --filter @warehouse-ops/ui typecheck`
+Run: `fnm exec --using=default -- pnpm --filter @wco/ui test && fnm exec --using=default -- pnpm --filter @wco/ui typecheck`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -251,14 +251,14 @@ git commit -m "feat(ui): add W3C design tokens pipeline and base light-theme pri
 - Test: `packages/db/src/__tests__/schema-and-seed.integration.test.ts`
 
 **Interfaces:**
-- Consumes: `@warehouse-ops/shared` (`PRESET_ROLE_PERMISSIONS`, `PermissionKey`), `data/seed.json`.
-- Produces (`@warehouse-ops/db`):
+- Consumes: `@wco/shared` (`PRESET_ROLE_PERMISSIONS`, `PermissionKey`), `data/seed.json`.
+- Produces (`@wco/db`):
   - `createDb(databaseUrl: string, driver?: 'node' | 'neon-ws'): { db: Database; close: () => Promise<void> }`
   - `type Database`
   - All Drizzle table definitions (`organizations`, `users`, `sessions`, `accounts`, `verifications`, `roles`, `members`, `memberRoles`, `memberWarehouses`, `staffInvites`, `auditLogs`, `domainEvents`, `warehouses`, `zones`, `locations`, `warehouseSettings`, `items`, `itemBarcodes`, `customers`, `stockMovements`, `stockLevels`, `subscriptions`, `webhookEvents`)
   - `seedDatabase(db: Database, seedData: SeedDataset): Promise<{ organizationId: string; warehouseId: string }>`
 
-- [ ] **Step 1: Add `docker-compose.yml` (Postgres 17) and `packages/db` manifest (`drizzle-orm`, `drizzle-kit`, `pg`, `@neondatabase/serverless`, `@warehouse-ops/shared`) and install dependencies**
+- [ ] **Step 1: Add `docker-compose.yml` (Postgres 17) and `packages/db` manifest (`drizzle-orm`, `drizzle-kit`, `pg`, `@neondatabase/serverless`, `@wco/shared`) and install dependencies**
 
 Run `pnpm install` (on Windows, with `BypassSandbox: true`). Start local Postgres with `docker compose up -d postgres` and verify readiness with `pg_isready`.
 
@@ -275,7 +275,7 @@ In `packages/db/src/__tests__/schema-and-seed.integration.test.ts`:
 
 - [ ] **Step 3: Run integration test to verify it fails**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/db test:integration`
+Run: `fnm exec --using=default -- pnpm --filter @wco/db test:integration`
 Expected: FAIL (schema/client modules not implemented).
 
 - [ ] **Step 4: Implement Drizzle schema modules, dual `pg` / `@neondatabase/serverless` WebSocket client, migrations, and `seed.ts` / `reset.ts`**
@@ -288,7 +288,7 @@ Expected: FAIL (schema/client modules not implemented).
 
 - [ ] **Step 5: Run migrations, seed, and integration tests**
 
-Run: `fnm exec --using=default -- pnpm db:migrate && fnm exec --using=default -- pnpm db:seed && fnm exec --using=default -- pnpm --filter @warehouse-ops/db test:integration`
+Run: `fnm exec --using=default -- pnpm db:migrate && fnm exec --using=default -- pnpm db:seed && fnm exec --using=default -- pnpm --filter @wco/db test:integration`
 Expected: PASS (all assertions green).
 
 - [ ] **Step 6: Commit**
@@ -315,7 +315,7 @@ git commit -m "feat(db): add core Drizzle schema, pg_trgm migrations, and idempo
 - Test: `apps/api/src/__tests__/api-foundation.integration.test.ts`
 
 **Interfaces:**
-- Consumes: `@warehouse-ops/shared` (`PERMISSIONS`, `resolveMemberPermissions`, `hasPermission`, `API_ERROR_CODES`), `@warehouse-ops/db` (`createDb`, schema tables).
+- Consumes: `@wco/shared` (`PERMISSIONS`, `resolveMemberPermissions`, `hasPermission`, `API_ERROR_CODES`), `@wco/db` (`createDb`, schema tables).
 - Produces (`apps/api`):
   - `hashPassword(password: string): Promise<string>` and `verifyPassword(password: string, storedHash: string): Promise<boolean>`
   - `createApp(deps: ApiAppDeps): OpenAPIHono`
@@ -323,7 +323,7 @@ git commit -m "feat(db): add core Drizzle schema, pg_trgm migrations, and idempo
   - `WarehouseHub` Durable Object class (`fetch` for WebSocket upgrade with single-use ticket + `broadcast(event)` method)
   - Endpoints: `GET /api/v1/health`, `/api/v1/auth/*`, `GET /api/v1/me`, `POST /api/v1/warehouses/:warehouseId/ws-ticket`, `GET /api/openapi.json`, `GET /api/docs`
 
-- [ ] **Step 1: Add `apps/api` manifest (`hono`, `@hono/zod-openapi`, `@scalar/hono-api-reference`, `better-auth`, `wrangler`, `@cloudflare/workers-types`, `@warehouse-ops/shared`, `@warehouse-ops/db`) and install dependencies**
+- [ ] **Step 1: Add `apps/api` manifest (`hono`, `@hono/zod-openapi`, `@scalar/hono-api-reference`, `better-auth`, `wrangler`, `@cloudflare/workers-types`, `@wco/shared`, `@wco/db`) and install dependencies**
 
 Run `pnpm install` (on Windows, with `BypassSandbox: true`).
 
@@ -343,7 +343,7 @@ In `apps/api/src/__tests__/api-foundation.integration.test.ts` (against Docker P
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/api test && fnm exec --using=default -- pnpm --filter @warehouse-ops/api test:integration`
+Run: `fnm exec --using=default -- pnpm --filter @wco/api test && fnm exec --using=default -- pnpm --filter @wco/api test:integration`
 Expected: FAIL (modules not implemented).
 
 - [ ] **Step 4: Implement `password.ts`, Better Auth config, tenant/permission middlewares, `WarehouseHub` Durable Object, `app.ts`, and `index.ts`**
@@ -356,7 +356,7 @@ Expected: FAIL (modules not implemented).
 
 - [ ] **Step 5: Run unit tests, integration tests, and typecheck**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/api test && fnm exec --using=default -- pnpm --filter @warehouse-ops/api test:integration && fnm exec --using=default -- pnpm --filter @warehouse-ops/api typecheck`
+Run: `fnm exec --using=default -- pnpm --filter @wco/api test && fnm exec --using=default -- pnpm --filter @wco/api test:integration && fnm exec --using=default -- pnpm --filter @wco/api typecheck`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -382,12 +382,12 @@ git commit -m "feat(api): add Hono OpenAPI skeleton, Workers-safe auth, permissi
 - Test: `apps/web/e2e/smoke.spec.ts`
 
 **Interfaces:**
-- Consumes: `@warehouse-ops/ui` (`tokens.css`, `Button`, `Card`, `Badge`), `@warehouse-ops/shared` (`localeSchema`, `API_ERROR_CODES`), `apps/api` via `/api/*` rewrite.
+- Consumes: `@wco/ui` (`tokens.css`, `Button`, `Card`, `Badge`), `@wco/shared` (`localeSchema`, `API_ERROR_CODES`), `apps/api` via `/api/*` rewrite.
 - Produces: runnable Next.js App Router shell at `/en` and `/uk`, PWA manifest at `/manifest.webmanifest`, Serwist service worker, Playwright E2E harness (desktop `1280x800` + mobile `390x844`).
 
-- [ ] **Step 1: Add `apps/web` manifest (`next`, `react`, `react-dom`, `next-intl`, `@serwist/next`, `serwist`, `tailwindcss`, `@tailwindcss/postcss`, `@playwright/test`, `@warehouse-ops/ui`, `@warehouse-ops/shared`) and install dependencies**
+- [ ] **Step 1: Add `apps/web` manifest (`next`, `react`, `react-dom`, `next-intl`, `@serwist/next`, `serwist`, `tailwindcss`, `@tailwindcss/postcss`, `@playwright/test`, `@wco/ui`, `@wco/shared`) and install dependencies**
 
-Run `pnpm install` (on Windows, with `BypassSandbox: true`). Install Chromium for Playwright if needed (`pnpm --filter @warehouse-ops/web exec playwright install chromium`).
+Run `pnpm install` (on Windows, with `BypassSandbox: true`). Install Chromium for Playwright if needed (`pnpm --filter @wco/web exec playwright install chromium`).
 
 - [ ] **Step 2: Write failing Playwright E2E smoke test (pins Review Focus #5)**
 
@@ -402,12 +402,12 @@ In `apps/web/e2e/smoke.spec.ts` (configured in `playwright.config.ts` with both 
 
 - `next.config.ts`: configures `rewrites()` mapping `/api/:path*` → `${process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:8787'}/api/:path*`, wraps with `createNextIntlPlugin` and `withSerwist`.
 - `messages/{en,uk}.json`: translated UI strings + error-code translations matching `API_ERROR_CODES`.
-- `globals.css`: imports `@warehouse-ops/ui/tokens.css` and `@import "tailwindcss";` (light theme only).
+- `globals.css`: imports `@wco/ui/tokens.css` and `@import "tailwindcss";` (light theme only).
 - `page.tsx`: renders token-styled `Card`, `Badge`, and `LocaleSwitcher` demonstrating live `/api/v1/health` round-trip.
 
 - [ ] **Step 4: Build web app and run Playwright E2E smoke tests**
 
-Run: `fnm exec --using=default -- pnpm --filter @warehouse-ops/web build && fnm exec --using=default -- pnpm --filter @warehouse-ops/web test:e2e`
+Run: `fnm exec --using=default -- pnpm --filter @wco/web build && fnm exec --using=default -- pnpm --filter @wco/web test:e2e`
 Expected: PASS on both desktop and mobile projects.
 
 - [ ] **Step 5: Commit**
