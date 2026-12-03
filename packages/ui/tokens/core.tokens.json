@@ -1,0 +1,161 @@
+{
+  "color": {
+    "surface": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Primary light surface background"
+    },
+    "surface-muted": {
+      "$type": "color",
+      "$value": "#f8fafc",
+      "$description": "Muted neutral surface for cards and secondary containers"
+    },
+    "surface-subtle": {
+      "$type": "color",
+      "$value": "#f1f5f9",
+      "$description": "Subtle neutral surface for hover states and badges"
+    },
+    "text-primary": {
+      "$type": "color",
+      "$value": "#0f172a",
+      "$description": "Primary high-contrast foreground text"
+    },
+    "text-secondary": {
+      "$type": "color",
+      "$value": "#475569",
+      "$description": "Secondary supporting text"
+    },
+    "text-muted": {
+      "$type": "color",
+      "$value": "#64748b",
+      "$description": "Muted metadata and helper labels"
+    },
+    "text-inverse": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Foreground text on solid accent or status fills"
+    },
+    "border-default": {
+      "$type": "color",
+      "$value": "#e2e8f0",
+      "$description": "Default neutral divider and container border"
+    },
+    "border-strong": {
+      "$type": "color",
+      "$value": "#cbd5e1",
+      "$description": "Stronger neutral border for inputs and interactive controls"
+    },
+    "brand-primary": {
+      "$type": "color",
+      "$value": "#0f766e",
+      "$description": "Primary warehouse brand accent"
+    },
+    "brand-primary-hover": {
+      "$type": "color",
+      "$value": "#115e59",
+      "$description": "Hover state for primary warehouse brand accent"
+    },
+    "brand-primary-subtle": {
+      "$type": "color",
+      "$value": "#ccfbf1",
+      "$description": "Subtle tint for primary brand highlights"
+    },
+    "status-success": {
+      "$type": "color",
+      "$value": "#15803d",
+      "$description": "Success status foreground and solid fill"
+    },
+    "status-success-surface": {
+      "$type": "color",
+      "$value": "#dcfce7",
+      "$description": "Success status subtle surface"
+    },
+    "status-warning": {
+      "$type": "color",
+      "$value": "#b45309",
+      "$description": "Warning status foreground and solid fill"
+    },
+    "status-warning-surface": {
+      "$type": "color",
+      "$value": "#fef3c7",
+      "$description": "Warning status subtle surface"
+    },
+    "status-danger": {
+      "$type": "color",
+      "$value": "#b91c1c",
+      "$description": "Danger status foreground and solid fill"
+    },
+    "status-danger-surface": {
+      "$type": "color",
+      "$value": "#fee2e2",
+      "$description": "Danger status subtle surface"
+    }
+  },
+  "spacing": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "0.5rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "1rem"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "1.5rem"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "2rem"
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": "0.25rem"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "0.375rem"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "0.5rem"
+    },
+    "full": {
+      "$type": "dimension",
+      "$value": "9999px"
+    }
+  },
+  "font": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": [
+        "Inter",
+        "ui-sans-serif",
+        "system-ui",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "sans-serif"
+      ]
+    },
+    "mono": {
+      "$type": "fontFamily",
+      "$value": [
+        "JetBrains Mono",
+        "ui-monospace",
+        "SFMono-Regular",
+        "Menlo",
+        "Monaco",
+        "Consolas",
+        "monospace"
+      ]
+    }
+  }
+}
