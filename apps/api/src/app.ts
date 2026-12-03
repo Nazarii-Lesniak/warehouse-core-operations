@@ -236,15 +236,41 @@ export function createApp(deps: ApiAppDeps): OpenAPIHono<ApiEnv> {
       ? [...deps.webOrigins]
       : ["http://localhost:3000"];
 
-  app.use(
-    "/api/*",
-    cors({
-      origin: allowedOrigins,
-      allowHeaders: ["Content-Type", "Authorization"],
-      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      credentials: true,
-    }),
-  );
+  // Register WebSocket upgrade route before CORS middleware so Hono returns the
+  // Durable Object 101 Switching Protocols Response untouched without header reconstruction.
+  app.get("/api/v1/warehouses/:warehouseId/ws", async (c) => {
+    const parsed = wsTicketParamsSchema.safeParse({
+      warehouseId: c.req.param("warehouseId"),
+    });
+    if (!parsed.success) {
+      return c.json(
+        {
+          code: API_ERROR_CODES.VALIDATION_ERROR,
+          message: "Invalid warehouseId parameter",
+        },
+        400,
+      );
+    }
+
+    const hubId = deps.warehouseHub.idFromName(parsed.data.warehouseId);
+    const hubStub = deps.warehouseHub.get(hubId);
+    return hubStub.fetch(c.req.raw);
+  });
+
+  const apiCorsMiddleware = cors({
+    origin: allowedOrigins,
+    allowHeaders: ["Content-Type", "Authorization"],
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    credentials: true,
+  });
+
+  app.use("/api/*", async (c, next) => {
+    if (/^\/api\/v1\/warehouses\/[^/]+\/ws\/?$/.test(c.req.path)) {
+      await next();
+      return;
+    }
+    return apiCorsMiddleware(c, next);
+  });
 
   app.use("*", async (c, next) => {
     c.set("db", deps.db);
@@ -347,25 +373,6 @@ export function createApp(deps: ApiAppDeps): OpenAPIHono<ApiEnv> {
       },
       200,
     );
-  });
-
-  app.get("/api/v1/warehouses/:warehouseId/ws", async (c) => {
-    const parsed = wsTicketParamsSchema.safeParse({
-      warehouseId: c.req.param("warehouseId"),
-    });
-    if (!parsed.success) {
-      return c.json(
-        {
-          code: API_ERROR_CODES.VALIDATION_ERROR,
-          message: "Invalid warehouseId parameter",
-        },
-        400,
-      );
-    }
-
-    const hubId = deps.warehouseHub.idFromName(parsed.data.warehouseId);
-    const hubStub = deps.warehouseHub.get(hubId);
-    return hubStub.fetch(c.req.raw);
   });
 
   app.doc31("/api/openapi.json", {

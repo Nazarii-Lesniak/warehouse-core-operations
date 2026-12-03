@@ -449,15 +449,21 @@ describe("API foundation integration", () => {
     expect(ticketBody.warehouseId).toBe(ownWarehouse!.id);
 
     const hubEntry = harness.getOrCreateHub(ownWarehouse!.id);
-    const firstWsResponse = await hubEntry.hub.fetch(
-      new Request(
-        `https://warehouse-hub.internal/ws?ticket=${encodeURIComponent(ticketBody.ticket)}`,
-        {
-          headers: { upgrade: "websocket" },
+
+    // Upgrade via the Hono app route (including browser Origin header) preserves 101 + webSocket untouched
+    const firstWsResponse = await app.request(
+      `http://localhost/api/v1/warehouses/${ownWarehouse!.id}/ws?ticket=${encodeURIComponent(ticketBody.ticket)}`,
+      {
+        headers: {
+          upgrade: "websocket",
+          origin: "http://localhost:3000",
         },
-      ),
+      },
     );
     expect(firstWsResponse.status).toBe(101);
+    expect(
+      (firstWsResponse as Response & { webSocket?: unknown }).webSocket,
+    ).toBeDefined();
     expect(hubEntry.acceptedSockets).toHaveLength(1);
 
     // Broadcast delivers to accepted socket
@@ -468,18 +474,34 @@ describe("API foundation integration", () => {
     expect(delivered).toBe(1);
     expect(hubEntry.acceptedSockets[0]!.socket.sentMessages).toHaveLength(1);
 
-    // Replay with same ticket fails with 401 INVALID_WS_TICKET
-    const replayWsResponse = await hubEntry.hub.fetch(
-      new Request(
-        `https://warehouse-hub.internal/ws?ticket=${encodeURIComponent(ticketBody.ticket)}`,
-        {
-          headers: { upgrade: "websocket" },
+    // Replay with same ticket via the Hono app route fails with 401 INVALID_WS_TICKET
+    const replayWsResponse = await app.request(
+      `http://localhost/api/v1/warehouses/${ownWarehouse!.id}/ws?ticket=${encodeURIComponent(ticketBody.ticket)}`,
+      {
+        headers: {
+          upgrade: "websocket",
+          origin: "http://localhost:3000",
         },
-      ),
+      },
     );
     expect(replayWsResponse.status).toBe(401);
     const replayBody = (await replayWsResponse.json()) as { code: string };
     expect(replayBody.code).toBe(API_ERROR_CODES.INVALID_WS_TICKET);
+
+    // Regular API endpoints still emit expected CORS headers for allowed webOrigins
+    const corsHealthResponse = await app.request(
+      "http://localhost/api/v1/health",
+      {
+        headers: { origin: "http://localhost:3000" },
+      },
+    );
+    expect(corsHealthResponse.status).toBe(200);
+    expect(corsHealthResponse.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:3000",
+    );
+    expect(
+      corsHealthResponse.headers.get("access-control-allow-credentials"),
+    ).toBe("true");
 
     // Missing ticket fails with 401 INVALID_WS_TICKET
     const missingTicketWsResponse = await hubEntry.hub.fetch(
