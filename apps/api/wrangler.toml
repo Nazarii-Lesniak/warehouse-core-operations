@@ -1,0 +1,16 @@
+name = "wco-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[durable_objects]
+bindings = [
+  { name = "WAREHOUSE_HUB", class_name = "WarehouseHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WarehouseHub"]
+
+[triggers]
+crons = ["0 2 * * *"]
