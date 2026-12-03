@@ -1,5 +1,5 @@
-import { defaultCache } from "@serwist/next/worker";
 import { type PrecacheEntry, Serwist, type SerwistGlobalConfig } from "serwist";
+import { buildRuntimeCaching } from "./sw-caching";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -14,7 +14,7 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: buildRuntimeCaching(),
 });
 
 serwist.addEventListeners();

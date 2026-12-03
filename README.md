@@ -1,6 +1,5 @@
 # Warehouse Core Operations (WCO)
 
-<!-- Replace <owner>/<repo> with your GitHub repository slug when publishing -->
 [![CI](https://img.shields.io/badge/CI-4--Job%20Workflow-blue)](#ci-workflow)
 [![Node.js](https://img.shields.io/badge/Node.js-26-339933)](#prerequisites)
 [![pnpm](https://img.shields.io/badge/pnpm-12.23.0-f69220)](#prerequisites)
@@ -55,7 +54,7 @@ pnpm dev
 ```
 
 - Web app: `http://localhost:3000/en` (and `http://localhost:3000/uk`)
-- API server: `http://localhost:8787` (`/api/v1/health`, `/api/v1/docs`)
+- API server: `http://localhost:8787` (`/api/v1/health`, `/api/docs`)
 
 ### Windows Toolchain Note (`fnm`)
 

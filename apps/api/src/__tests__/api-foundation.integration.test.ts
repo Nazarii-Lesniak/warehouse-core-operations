@@ -630,4 +630,41 @@ describe("API foundation integration", () => {
     expect(meBody.user.emailVerified).toBe(false);
     expect(meBody.permissions).toContain(PERMISSIONS.STAFF_MANAGE);
   });
+
+  it("normalizes leading and trailing whitespace on username during sign-up so username matches synthetic email", async () => {
+    const uniqueTag = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const trimmedUsername = `trim_${uniqueTag}`;
+
+    const signUpResponse = await app.request(
+      "http://localhost/api/v1/auth/sign-up/username",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          username: `  ${trimmedUsername}  `,
+          password: "OwnerPassword123!",
+        }),
+      },
+    );
+    expect(signUpResponse.status).toBe(200);
+
+    const cookie = extractSessionCookieHeader(signUpResponse);
+    const meResponse = await app.request("http://localhost/api/v1/me", {
+      headers: { cookie },
+    });
+    expect(meResponse.status).toBe(200);
+    const meBody = (await meResponse.json()) as {
+      user: { id: string; username: string; name: string; email: string };
+      organization: { id: string };
+    };
+
+    createdUserIds.push(meBody.user.id);
+    createdOrganizationIds.push(meBody.organization.id);
+
+    expect(meBody.user.username).toBe(trimmedUsername.toLowerCase());
+    expect(meBody.user.name).toBe(trimmedUsername);
+    expect(meBody.user.email).toBe(
+      `${trimmedUsername.toLowerCase()}@local.wco.invalid`,
+    );
+  });
 });

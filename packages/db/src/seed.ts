@@ -115,7 +115,7 @@ async function deterministicUuid(seedKey: string): Promise<string> {
 }
 
 async function upsertOrganizationAndRoles(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   seedData: SeedDataset,
   now: Date,
 ): Promise<{
@@ -124,7 +124,7 @@ async function upsertOrganizationAndRoles(
 }> {
   const isDemo = seedData.organization.slug === "demo-warehouse";
 
-  const [organization] = await tx
+  const [organization] = await transaction
     .insert(organizations)
     .values({
       name: seedData.organization.name,
@@ -145,7 +145,7 @@ async function upsertOrganizationAndRoles(
     throw new Error("Failed to upsert seeded organization");
   }
 
-  await tx
+  await transaction
     .insert(subscriptions)
     .values({
       organizationId: organization.id,
@@ -164,7 +164,7 @@ async function upsertOrganizationAndRoles(
 
   const roleIdByKey = new Map<PresetRoleKey, string>();
   for (const roleKey of PRESET_ROLE_KEYS) {
-    const [role] = await tx
+    const [role] = await transaction
       .insert(roles)
       .values({
         organizationId: organization.id,
@@ -194,7 +194,7 @@ async function upsertOrganizationAndRoles(
 }
 
 async function upsertMembers(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   params: {
     readonly organizationId: string;
     readonly isDemo: boolean;
@@ -206,7 +206,7 @@ async function upsertMembers(
   const userIdByUsername = new Map<string, string>();
 
   for (const memberSeed of params.membersSeed) {
-    const [user] = await tx
+    const [user] = await transaction
       .insert(users)
       .values({
         id: `seed-user-${memberSeed.username}`,
@@ -232,7 +232,7 @@ async function upsertMembers(
     }
     userIdByUsername.set(memberSeed.username, user.id);
 
-    const [member] = await tx
+    const [member] = await transaction
       .insert(members)
       .values({
         organizationId: params.organizationId,
@@ -267,7 +267,7 @@ async function upsertMembers(
       return roleId;
     });
 
-    await tx
+    await transaction
       .delete(memberRoles)
       .where(
         and(
@@ -282,7 +282,7 @@ async function upsertMembers(
       );
 
     for (const roleId of desiredRoleIds) {
-      await tx
+      await transaction
         .insert(memberRoles)
         .values({
           organizationId: params.organizationId,
@@ -299,7 +299,7 @@ async function upsertMembers(
 }
 
 async function upsertWarehouseTopology(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   params: {
     readonly organizationId: string;
     readonly seedData: SeedDataset;
@@ -314,7 +314,7 @@ async function upsertWarehouseTopology(
   let firstWarehouseId: string | undefined;
 
   for (const warehouseSeed of params.seedData.warehouses) {
-    const [warehouse] = await tx
+    const [warehouse] = await transaction
       .insert(warehouses)
       .values({
         organizationId: params.organizationId,
@@ -339,7 +339,7 @@ async function upsertWarehouseTopology(
     warehouseIdByCode.set(warehouseSeed.code, warehouse.id);
     firstWarehouseId ??= warehouse.id;
 
-    await tx
+    await transaction
       .insert(warehouseSettings)
       .values({
         organizationId: params.organizationId,
@@ -361,7 +361,7 @@ async function upsertWarehouseTopology(
       throw new Error(`Unknown warehouseCode ${zoneSeed.warehouseCode}`);
     }
 
-    const [zone] = await tx
+    const [zone] = await transaction
       .insert(zones)
       .values({
         organizationId: params.organizationId,
@@ -402,7 +402,7 @@ async function upsertWarehouseTopology(
       );
     }
 
-    const [location] = await tx
+    const [location] = await transaction
       .insert(locations)
       .values({
         organizationId: params.organizationId,
@@ -443,7 +443,7 @@ async function upsertWarehouseTopology(
 }
 
 async function upsertCatalogAndCustomers(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   params: {
     readonly organizationId: string;
     readonly itemsSeed: SeedDataset["items"];
@@ -463,7 +463,7 @@ async function upsertCatalogAndCustomers(
       photoUrl: itemSeed.photoUrl,
     });
 
-    const [item] = await tx
+    const [item] = await transaction
       .insert(items)
       .values({
         organizationId: params.organizationId,
@@ -503,11 +503,13 @@ async function upsertCatalogAndCustomers(
     itemIdBySku.set(itemSeed.sku, item.id);
 
     if (itemSeed.barcodes.length === 0) {
-      await tx.delete(itemBarcodes).where(eq(itemBarcodes.itemId, item.id));
+      await transaction
+        .delete(itemBarcodes)
+        .where(eq(itemBarcodes.itemId, item.id));
       continue;
     }
 
-    await tx
+    await transaction
       .delete(itemBarcodes)
       .where(
         and(
@@ -520,7 +522,7 @@ async function upsertCatalogAndCustomers(
       );
 
     for (const barcode of itemSeed.barcodes) {
-      await tx
+      await transaction
         .insert(itemBarcodes)
         .values({
           organizationId: params.organizationId,
@@ -535,7 +537,7 @@ async function upsertCatalogAndCustomers(
   }
 
   for (const customerSeed of params.customersSeed) {
-    await tx
+    await transaction
       .insert(customers)
       .values({
         organizationId: params.organizationId,
@@ -559,7 +561,7 @@ async function upsertCatalogAndCustomers(
 }
 
 async function applyStockLevelDelta(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   params: {
     readonly organizationId: string;
     readonly warehouseId: string;
@@ -571,7 +573,7 @@ async function applyStockLevelDelta(
   const now = new Date();
 
   if (params.delta < 0) {
-    const updated = await tx
+    const updated = await transaction
       .update(stockLevels)
       .set({
         onHandQuantity: sql`${stockLevels.onHandQuantity} + ${params.delta}`,
@@ -593,7 +595,7 @@ async function applyStockLevelDelta(
     return;
   }
 
-  await tx
+  await transaction
     .insert(stockLevels)
     .values({
       organizationId: params.organizationId,
@@ -635,7 +637,7 @@ function resolveMovementLocationId(
 }
 
 async function applyInitialMovements(
-  tx: TransactionHandle,
+  transaction: TransactionHandle,
   params: {
     readonly organizationId: string;
     readonly organizationSlug: string;
@@ -660,7 +662,7 @@ async function applyInitialMovements(
 
   const existingMovementIds = new Set(
     (
-      await tx
+      await transaction
         .select({ id: stockMovements.id })
         .from(stockMovements)
         .where(inArray(stockMovements.id, seededMovementIds))
@@ -709,7 +711,7 @@ async function applyInitialMovements(
       index,
     );
 
-    await tx.insert(stockMovements).values({
+    await transaction.insert(stockMovements).values({
       id: movementId,
       organizationId: params.organizationId,
       warehouseId,
@@ -723,7 +725,7 @@ async function applyInitialMovements(
     });
 
     if (fromLocationId !== null) {
-      await applyStockLevelDelta(tx, {
+      await applyStockLevelDelta(transaction, {
         organizationId: params.organizationId,
         warehouseId,
         itemId,
@@ -733,7 +735,7 @@ async function applyInitialMovements(
     }
 
     if (toLocationId !== null) {
-      await applyStockLevelDelta(tx, {
+      await applyStockLevelDelta(transaction, {
         organizationId: params.organizationId,
         warehouseId,
         itemId,
@@ -752,16 +754,16 @@ export async function seedDatabase(
   db: Database,
   seedData: SeedDataset,
 ): Promise<{ organizationId: string; warehouseId: string }> {
-  return db.transaction(async (tx) => {
+  return db.transaction(async (transaction) => {
     const now = new Date();
     const isDemo = seedData.organization.slug === "demo-warehouse";
 
     const { organizationId, roleIdByKey } = await upsertOrganizationAndRoles(
-      tx,
+      transaction,
       seedData,
       now,
     );
-    const userIdByUsername = await upsertMembers(tx, {
+    const userIdByUsername = await upsertMembers(transaction, {
       organizationId,
       isDemo,
       membersSeed: seedData.members,
@@ -772,19 +774,19 @@ export async function seedDatabase(
       firstWarehouseId,
       warehouseIdByCode,
       locationIdByWarehouseAndCode,
-    } = await upsertWarehouseTopology(tx, {
+    } = await upsertWarehouseTopology(transaction, {
       organizationId,
       seedData,
       now,
     });
-    const itemIdBySku = await upsertCatalogAndCustomers(tx, {
+    const itemIdBySku = await upsertCatalogAndCustomers(transaction, {
       organizationId,
       itemsSeed: seedData.items,
       customersSeed: seedData.customers,
       now,
     });
 
-    await applyInitialMovements(tx, {
+    await applyInitialMovements(transaction, {
       organizationId,
       organizationSlug: seedData.organization.slug,
       initialMovements: seedData.initialMovements,

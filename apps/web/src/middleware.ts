@@ -34,5 +34,7 @@ export default function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|manifest\\.webmanifest|sw\\.js|.*\\..*).*)"],
+  matcher: [
+    "/((?!api(?:/|$)|_next(?:/|$)|manifest\\.webmanifest$|sw\\.js$|.*\\..*).*)",
+  ],
 };

@@ -102,7 +102,10 @@ export class WarehouseHub {
    * Issues and persists a short-lived, single-use WebSocket connection ticket.
    */
   async issueTicket(input: IssueWsTicketInput): Promise<IssuedWsTicket> {
-    const requestedTtl = input.ttlSeconds ?? DEFAULT_TICKET_TTL_SECONDS;
+    const requestedTtl =
+      typeof input.ttlSeconds === "number" && Number.isFinite(input.ttlSeconds)
+        ? input.ttlSeconds
+        : DEFAULT_TICKET_TTL_SECONDS;
     const clampedTtlSeconds = Math.min(
       Math.max(1, Math.floor(requestedTtl)),
       MAX_TICKET_TTL_SECONDS,
@@ -188,12 +191,21 @@ export class WarehouseHub {
         );
       }
 
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return jsonResponse(
+          {
+            code: API_ERROR_CODES.VALIDATION_ERROR,
+            message: "organizationId, warehouseId, and userId are required",
+          },
+          400,
+        );
+      }
+
+      const candidate = body as Record<string, unknown>;
       if (
-        !body ||
-        typeof body !== "object" ||
-        typeof (body as Record<string, unknown>).organizationId !== "string" ||
-        typeof (body as Record<string, unknown>).warehouseId !== "string" ||
-        typeof (body as Record<string, unknown>).userId !== "string"
+        typeof candidate.organizationId !== "string" ||
+        typeof candidate.warehouseId !== "string" ||
+        typeof candidate.userId !== "string"
       ) {
         return jsonResponse(
           {
@@ -204,7 +216,21 @@ export class WarehouseHub {
         );
       }
 
-      const payload = body as {
+      if (
+        candidate.ttlSeconds !== undefined &&
+        (typeof candidate.ttlSeconds !== "number" ||
+          !Number.isFinite(candidate.ttlSeconds))
+      ) {
+        return jsonResponse(
+          {
+            code: API_ERROR_CODES.VALIDATION_ERROR,
+            message: "ttlSeconds must be a finite number when provided",
+          },
+          400,
+        );
+      }
+
+      const payload = candidate as {
         organizationId: string;
         warehouseId: string;
         userId: string;

@@ -83,13 +83,13 @@ async function provisionOwnerOrganizationIfMissing(
   }
 
   await db.transaction(async (transaction) => {
-    const insideTxMembership = await transaction
+    const insideTransactionMembership = await transaction
       .select({ id: members.id })
       .from(members)
       .where(eq(members.userId, user.id))
       .limit(1);
 
-    if (insideTxMembership.length > 0) {
+    if (insideTransactionMembership.length > 0) {
       return;
     }
 
@@ -117,23 +117,22 @@ async function provisionOwnerOrganizationIfMissing(
       provider: "paddle",
     });
 
-    let managerRoleId: string | undefined;
-    for (const roleKey of PRESET_ROLE_KEYS) {
-      const [createdRole] = await transaction
-        .insert(roles)
-        .values({
+    const createdRoles = await transaction
+      .insert(roles)
+      .values(
+        PRESET_ROLE_KEYS.map((roleKey) => ({
           organizationId: organization.id,
           key: roleKey,
           name: ROLE_DISPLAY_NAMES[roleKey],
           isPreset: true,
           permissions: [...PRESET_ROLE_PERMISSIONS[roleKey]],
-        })
-        .returning({ id: roles.id });
+        })),
+      )
+      .returning({ id: roles.id, key: roles.key });
 
-      if (roleKey === "manager" && createdRole) {
-        managerRoleId = createdRole.id;
-      }
-    }
+    const managerRoleId = createdRoles.find(
+      (role) => role.key === "manager",
+    )?.id;
 
     if (!managerRoleId) {
       throw new Error("Failed to provision preset manager role");
@@ -214,6 +213,7 @@ function ownerUsernameSignUpPlugin(): BetterAuthPlugin {
         typeof payload.username === "string" ? payload.username.trim() : "";
 
       if (rawUsername.length > 0) {
+        payload.username = rawUsername;
         if (
           typeof payload.email !== "string" ||
           payload.email.trim().length === 0
