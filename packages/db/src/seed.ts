@@ -453,6 +453,12 @@ async function upsertCatalogAndCustomers(
 ): Promise<Map<string, string>> {
   const itemIdBySku = new Map<string, string>();
 
+  const stagedItems: Array<{
+    readonly itemId: string;
+    readonly barcodes: ReadonlyArray<string>;
+    readonly targetStatus: "draft" | "active";
+  }> = [];
+
   for (const itemSeed of params.itemsSeed) {
     const { status } = itemStatusFromFields({
       widthMillimeters: itemSeed.widthMillimeters,
@@ -501,43 +507,53 @@ async function upsertCatalogAndCustomers(
       throw new Error(`Failed to upsert item ${itemSeed.sku}`);
     }
     itemIdBySku.set(itemSeed.sku, item.id);
+    stagedItems.push({
+      itemId: item.id,
+      barcodes: itemSeed.barcodes,
+      targetStatus: status,
+    });
+  }
 
-    if (itemSeed.barcodes.length === 0) {
+  for (const stagedItem of stagedItems) {
+    if (stagedItem.barcodes.length === 0) {
       await transaction
         .delete(itemBarcodes)
-        .where(eq(itemBarcodes.itemId, item.id));
-    } else {
-      await transaction
-        .delete(itemBarcodes)
-        .where(
-          and(
-            eq(itemBarcodes.itemId, item.id),
-            sql`${itemBarcodes.barcode} NOT IN (${sql.join(
-              itemSeed.barcodes.map((barcode) => sql`${barcode}`),
-              sql`, `,
-            )})`,
-          ),
-        );
-
-      for (const barcode of itemSeed.barcodes) {
-        await transaction
-          .insert(itemBarcodes)
-          .values({
-            organizationId: params.organizationId,
-            itemId: item.id,
-            barcode,
-          })
-          .onConflictDoUpdate({
-            target: [itemBarcodes.organizationId, itemBarcodes.barcode],
-            set: { itemId: item.id },
-          });
-      }
+        .where(eq(itemBarcodes.itemId, stagedItem.itemId));
+      continue;
     }
 
     await transaction
+      .delete(itemBarcodes)
+      .where(
+        and(
+          eq(itemBarcodes.itemId, stagedItem.itemId),
+          sql`${itemBarcodes.barcode} NOT IN (${sql.join(
+            stagedItem.barcodes.map((barcode) => sql`${barcode}`),
+            sql`, `,
+          )})`,
+        ),
+      );
+
+    for (const barcode of stagedItem.barcodes) {
+      await transaction
+        .insert(itemBarcodes)
+        .values({
+          organizationId: params.organizationId,
+          itemId: stagedItem.itemId,
+          barcode,
+        })
+        .onConflictDoUpdate({
+          target: [itemBarcodes.organizationId, itemBarcodes.barcode],
+          set: { itemId: stagedItem.itemId },
+        });
+    }
+  }
+
+  for (const stagedItem of stagedItems) {
+    await transaction
       .update(items)
-      .set({ status, updatedAt: params.now })
-      .where(eq(items.id, item.id));
+      .set({ status: stagedItem.targetStatus, updatedAt: params.now })
+      .where(eq(items.id, stagedItem.itemId));
   }
 
   for (const customerSeed of params.customersSeed) {

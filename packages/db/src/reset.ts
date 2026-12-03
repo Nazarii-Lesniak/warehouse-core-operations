@@ -35,13 +35,20 @@ export function assertDisposableDatabaseResetTarget(databaseUrl: string): void {
   const normalizedHostname = parsedUrl.hostname
     .replace(/^\[|\]$/g, "")
     .toLowerCase();
+  const hasHostQueryOverride = Array.from(parsedUrl.searchParams.keys()).some(
+    (key) => {
+      const normalizedKey = key.toLowerCase();
+      return normalizedKey === "host" || normalizedKey === "hostaddr";
+    },
+  );
 
   if (
-    !DISPOSABLE_RESET_HOSTNAMES.has(normalizedHostname) &&
+    (hasHostQueryOverride ||
+      !DISPOSABLE_RESET_HOSTNAMES.has(normalizedHostname)) &&
     process.env.WCO_ALLOW_DESTRUCTIVE_DB_RESET !== "true"
   ) {
     throw new Error(
-      `Refusing destructive database reset on non-local host "${parsedUrl.hostname}". Set WCO_ALLOW_DESTRUCTIVE_DB_RESET=true to override.`,
+      `Refusing destructive database reset on non-local host "${parsedUrl.hostname}"${hasHostQueryOverride ? " (query host override)" : ""}. Set WCO_ALLOW_DESTRUCTIVE_DB_RESET=true to override.`,
     );
   }
 }

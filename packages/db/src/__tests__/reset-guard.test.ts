@@ -37,6 +37,18 @@ describe("assertDisposableDatabaseResetTarget", () => {
       ),
     ).toThrow(/non-local host/);
 
+    expect(() =>
+      assertDisposableDatabaseResetTarget(
+        "postgresql://postgres:postgres@localhost:5432/wco?host=remote.example",
+      ),
+    ).toThrow(/query host override/);
+
+    expect(() =>
+      assertDisposableDatabaseResetTarget(
+        "postgresql://postgres:postgres@localhost:5432/wco?HOSTADDR=10.0.0.1",
+      ),
+    ).toThrow(/query host override/);
+
     vi.stubEnv("WCO_ALLOW_DESTRUCTIVE_DB_RESET", "true");
     expect(() =>
       assertDisposableDatabaseResetTarget(

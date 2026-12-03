@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   numeric,
@@ -81,6 +82,16 @@ export const zones = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "zones_org_warehouse_fk",
+      columns: [table.organizationId, table.warehouseId],
+      foreignColumns: [warehouses.organizationId, warehouses.id],
+    }).onDelete("cascade"),
+    unique("zones_organization_warehouse_id_uniq").on(
+      table.organizationId,
+      table.warehouseId,
+      table.id,
+    ),
     uniqueIndex("zones_warehouse_code_uidx").on(table.warehouseId, table.code),
     index("zones_organization_id_idx").on(table.organizationId),
     check(
@@ -127,6 +138,16 @@ export const locations = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "locations_org_warehouse_fk",
+      columns: [table.organizationId, table.warehouseId],
+      foreignColumns: [warehouses.organizationId, warehouses.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "locations_scope_zone_fk",
+      columns: [table.organizationId, table.warehouseId, table.zoneId],
+      foreignColumns: [zones.organizationId, zones.warehouseId, zones.id],
+    }).onDelete("restrict"),
     unique("locations_organization_warehouse_id_uniq").on(
       table.organizationId,
       table.warehouseId,
@@ -191,6 +212,11 @@ export const warehouseSettings = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "warehouse_settings_org_warehouse_fk",
+      columns: [table.organizationId, table.warehouseId],
+      foreignColumns: [warehouses.organizationId, warehouses.id],
+    }).onDelete("cascade"),
     check(
       "warehouse_settings_pick_limit_units_check",
       sql`${table.pickLimitUnits} > 0`,

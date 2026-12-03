@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -91,7 +92,7 @@ export const items = pgTable(
     ),
     check(
       "items_active_fields_check",
-      sql`${table.status} <> 'active' OR (${table.widthMillimeters} IS NOT NULL AND ${table.heightMillimeters} IS NOT NULL AND ${table.lengthMillimeters} IS NOT NULL AND ${table.weightGrams} IS NOT NULL AND ${table.photoUrl} IS NOT NULL AND btrim(${table.photoUrl}) <> '')`,
+      sql`${table.status} <> 'active' OR (${table.widthMillimeters} IS NOT NULL AND ${table.heightMillimeters} IS NOT NULL AND ${table.lengthMillimeters} IS NOT NULL AND ${table.weightGrams} IS NOT NULL AND ${table.photoUrl} IS NOT NULL AND ${table.photoUrl} ~ '\\S')`,
     ),
   ],
 );
@@ -112,6 +113,11 @@ export const itemBarcodes = pgTable(
       .defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "item_barcodes_org_item_fk",
+      columns: [table.organizationId, table.itemId],
+      foreignColumns: [items.organizationId, items.id],
+    }).onDelete("cascade"),
     uniqueIndex("item_barcodes_organization_barcode_uidx").on(
       table.organizationId,
       table.barcode,

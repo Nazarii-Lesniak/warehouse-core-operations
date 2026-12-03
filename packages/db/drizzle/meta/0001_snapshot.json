@@ -1,5 +1,5 @@
 {
-  "id": "c507a651-b66f-4d73-af68-7b8a85c418d6",
+  "id": "1f737cec-6d04-4130-9af4-86640b9e73a6",
   "prevId": "22df7660-5212-41a6-b8b3-0d9f0fa46999",
   "version": "7",
   "dialect": "postgresql",
@@ -1662,6 +1662,38 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "locations_org_warehouse_fk": {
+          "name": "locations_org_warehouse_fk",
+          "tableFrom": "locations",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "organization_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "locations_scope_zone_fk": {
+          "name": "locations_scope_zone_fk",
+          "tableFrom": "locations",
+          "tableTo": "zones",
+          "columnsFrom": [
+            "organization_id",
+            "warehouse_id",
+            "zone_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "warehouse_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1786,6 +1818,21 @@
             "warehouse_id"
           ],
           "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "warehouse_settings_org_warehouse_fk": {
+          "name": "warehouse_settings_org_warehouse_fk",
+          "tableFrom": "warehouse_settings",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "organization_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "organization_id",
             "id"
           ],
           "onDelete": "cascade",
@@ -2052,10 +2099,35 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "zones_org_warehouse_fk": {
+          "name": "zones_org_warehouse_fk",
+          "tableFrom": "zones",
+          "tableTo": "warehouses",
+          "columnsFrom": [
+            "organization_id",
+            "warehouse_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "zones_organization_warehouse_id_uniq": {
+          "name": "zones_organization_warehouse_id_uniq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "organization_id",
+            "warehouse_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "zones_type_check": {
@@ -2281,6 +2353,21 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "item_barcodes_org_item_fk": {
+          "name": "item_barcodes_org_item_fk",
+          "tableFrom": "item_barcodes",
+          "tableTo": "items",
+          "columnsFrom": [
+            "organization_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "organization_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2499,7 +2586,7 @@
         },
         "items_active_fields_check": {
           "name": "items_active_fields_check",
-          "value": "\"items\".\"status\" <> 'active' OR (\"items\".\"width_millimeters\" IS NOT NULL AND \"items\".\"height_millimeters\" IS NOT NULL AND \"items\".\"length_millimeters\" IS NOT NULL AND \"items\".\"weight_grams\" IS NOT NULL AND \"items\".\"photo_url\" IS NOT NULL AND btrim(\"items\".\"photo_url\") <> '')"
+          "value": "\"items\".\"status\" <> 'active' OR (\"items\".\"width_millimeters\" IS NOT NULL AND \"items\".\"height_millimeters\" IS NOT NULL AND \"items\".\"length_millimeters\" IS NOT NULL AND \"items\".\"weight_grams\" IS NOT NULL AND \"items\".\"photo_url\" IS NOT NULL AND \"items\".\"photo_url\" ~ '\\S')"
         }
       },
       "isRLSEnabled": false

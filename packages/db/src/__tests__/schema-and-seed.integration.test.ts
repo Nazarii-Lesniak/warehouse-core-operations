@@ -510,6 +510,16 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
           name: "Other Warehouse",
         })
         .returning({ id: warehouses.id });
+      const [otherZone] = await db
+        .insert(zones)
+        .values({
+          organizationId: seededIds.organizationId,
+          warehouseId: otherWarehouse!.id,
+          code: `Z-OTHER-${Date.now()}`,
+          name: "Other Warehouse Zone",
+          type: "storage",
+        })
+        .returning({ id: zones.id });
       const [seededZone] = await db
         .select({ id: zones.id })
         .from(zones)
@@ -520,7 +530,7 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
         .values({
           organizationId: seededIds.organizationId,
           warehouseId: otherWarehouse!.id,
-          zoneId: seededZone!.id,
+          zoneId: otherZone!.id,
           code: `LOC-OTHER-${Date.now()}`,
           kind: "bin",
         })
@@ -546,13 +556,55 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
       }
       expect(crossWarehouseStockCode).toBe("23503");
 
+      // Cross-org item_barcodes, cross-org zones, and cross-warehouse locations.zone_id are rejected
+      let crossOrgBarcodeCode: string | undefined;
+      try {
+        await db.insert(itemBarcodes).values({
+          organizationId: otherOrg!.id,
+          itemId: seededItem!.id,
+          barcode: `CROSS-${Date.now()}`,
+        });
+      } catch (error) {
+        crossOrgBarcodeCode = getPostgresErrorCode(error);
+      }
+      expect(crossOrgBarcodeCode).toBe("23503");
+
+      let crossOrgZoneCode: string | undefined;
+      try {
+        await db.insert(zones).values({
+          organizationId: otherOrg!.id,
+          warehouseId: otherWarehouse!.id,
+          code: `Z-CROSS-${Date.now()}`,
+          name: "Cross Org Zone",
+          type: "storage",
+        });
+      } catch (error) {
+        crossOrgZoneCode = getPostgresErrorCode(error);
+      }
+      expect(crossOrgZoneCode).toBe("23503");
+
+      let crossWarehouseLocationZoneCode: string | undefined;
+      try {
+        await db.insert(locations).values({
+          organizationId: seededIds.organizationId,
+          warehouseId: otherWarehouse!.id,
+          zoneId: seededZone!.id,
+          code: `LOC-MISMATCH-${Date.now()}`,
+          kind: "bin",
+        });
+      } catch (error) {
+        crossWarehouseLocationZoneCode = getPostgresErrorCode(error);
+      }
+      expect(crossWarehouseLocationZoneCode).toBe("23503");
+
       await db.delete(locations).where(eq(locations.id, otherLocation!.id));
+      await db.delete(zones).where(eq(zones.id, otherZone!.id));
       await db.delete(warehouses).where(eq(warehouses.id, otherWarehouse!.id));
     } finally {
       await db.delete(organizations).where(eq(organizations.id, otherOrg!.id));
     }
 
-    // Active item requires measurements, photo, and at least one barcode, and rejects NaN
+    // Active item requires measurements, non-whitespace photo, and non-whitespace barcode, and rejects NaN
     let missingPhotoCode: string | undefined;
     try {
       await db.insert(items).values({
@@ -563,13 +615,48 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
         heightMillimeters: 10,
         lengthMillimeters: 10,
         weightGrams: 10,
-        photoUrl: null,
+        photoUrl: "\t",
         status: "active",
       });
     } catch (error) {
       missingPhotoCode = getPostgresErrorCode(error);
     }
     expect(missingPhotoCode).toBe("23514");
+
+    // Draft item with only tab barcode cannot be activated
+    const [tabBarcodeDraft] = await db
+      .insert(items)
+      .values({
+        organizationId: seededIds.organizationId,
+        sku: `TAB-BC-${Date.now()}`,
+        name: "Tab Barcode Item",
+        widthMillimeters: 10,
+        heightMillimeters: 10,
+        lengthMillimeters: 10,
+        weightGrams: 10,
+        photoUrl: "https://res.cloudinary.com/demo/image/upload/v1/wco/test.jpg",
+        status: "draft",
+      })
+      .returning({ id: items.id });
+    try {
+      await db.insert(itemBarcodes).values({
+        organizationId: seededIds.organizationId,
+        itemId: tabBarcodeDraft!.id,
+        barcode: "\t",
+      });
+      let tabBarcodeActivationCode: string | undefined;
+      try {
+        await db
+          .update(items)
+          .set({ status: "active" })
+          .where(eq(items.id, tabBarcodeDraft!.id));
+      } catch (error) {
+        tabBarcodeActivationCode = getPostgresErrorCode(error);
+      }
+      expect(tabBarcodeActivationCode).toBe("23514");
+    } finally {
+      await db.delete(items).where(eq(items.id, tabBarcodeDraft!.id));
+    }
 
     let missingBarcodeCode: string | undefined;
     try {
