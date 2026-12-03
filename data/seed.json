@@ -1,0 +1,374 @@
+{
+  "organization": {
+    "name": "Demo Warehouse Operations",
+    "slug": "demo-warehouse"
+  },
+  "warehouses": [
+    {
+      "code": "KYIV-01",
+      "name": "Kyiv Central Warehouse"
+    }
+  ],
+  "zones": [
+    {
+      "warehouseCode": "KYIV-01",
+      "code": "RCV-01",
+      "name": "Receiving Dock",
+      "type": "receiving"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "code": "LBL-01",
+      "name": "Labeling Bench",
+      "type": "labeling"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "code": "STR-01",
+      "name": "Main Storage Aisle A",
+      "type": "storage"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "code": "PCK-01",
+      "name": "Packing Station",
+      "type": "packing"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "code": "CNS-01",
+      "name": "Shipping Consolidation",
+      "type": "consolidation"
+    }
+  ],
+  "locations": [
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "RCV-01",
+      "code": "RCV-DOCK-01",
+      "kind": "bin",
+      "isDefaultReceiving": true
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "LBL-01",
+      "code": "LBL-BENCH-01",
+      "kind": "bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "STR-01",
+      "code": "A-01-01-01",
+      "kind": "bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "STR-01",
+      "code": "A-01-01-02",
+      "kind": "bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "STR-01",
+      "code": "A-01-02-01",
+      "kind": "bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "PCK-01",
+      "code": "PCK-DROP-01",
+      "kind": "drop"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "STR-01",
+      "code": "TOTE-001",
+      "kind": "container"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "STR-01",
+      "code": "TOTE-002",
+      "kind": "container"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "CNS-01",
+      "code": "CNS-BIN-01",
+      "kind": "bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "zoneCode": "CNS-01",
+      "code": "CNS-BIN-02",
+      "kind": "bin"
+    }
+  ],
+  "members": [
+    {
+      "username": "demo-manager",
+      "name": "Olena Kovalenko",
+      "roles": ["manager"],
+      "hireDate": "2024-03-01"
+    },
+    {
+      "username": "demo-admin",
+      "name": "Taras Melnyk",
+      "roles": ["administrator"],
+      "hireDate": "2024-06-15"
+    },
+    {
+      "username": "demo-receiver",
+      "name": "Ihor Savchenko",
+      "roles": ["receiver"],
+      "hireDate": "2025-01-10"
+    },
+    {
+      "username": "demo-picker",
+      "name": "Marta Bondar",
+      "roles": ["picker"],
+      "hireDate": "2025-02-01"
+    },
+    {
+      "username": "demo-packer",
+      "name": "Bohdan Tkachenko",
+      "roles": ["packer"],
+      "hireDate": "2025-02-15"
+    },
+    {
+      "username": "demo-labeler",
+      "name": "Sofiia Shevchenko",
+      "roles": ["labeler"],
+      "hireDate": "2025-03-01"
+    }
+  ],
+  "items": [
+    {
+      "sku": "WCO-USB-001",
+      "name": "Кабель USB-C 2м плетений",
+      "description": "Посилений кабель живлення та передачі даних USB-C до USB-C довжиною 2 метри.",
+      "priceCents": 34900,
+      "specifications": {
+        "color": "graphite",
+        "powerWatts": "100",
+        "connector": "USB-C"
+      },
+      "widthMillimeters": 95,
+      "heightMillimeters": 25,
+      "lengthMillimeters": 140,
+      "weightGrams": 78,
+      "barcodes": ["4820001000011"],
+      "photoUrl": "https://res.cloudinary.com/demo/image/upload/v1/wco/usb-c-cable.jpg"
+    },
+    {
+      "sku": "WCO-PWR-002",
+      "name": "Павербанк 20000 мАг швидка зарядка",
+      "description": "Зовнішній акумулятор з підтримкою PD 65W та двома портами USB-C.",
+      "priceCents": 189900,
+      "specifications": {
+        "capacityMah": "20000",
+        "outputWatts": "65"
+      },
+      "widthMillimeters": 72,
+      "heightMillimeters": 28,
+      "lengthMillimeters": 152,
+      "weightGrams": 420,
+      "barcodes": ["4820001000028", "4820001000029"],
+      "photoUrl": "https://res.cloudinary.com/demo/image/upload/v1/wco/powerbank-20k.jpg"
+    },
+    {
+      "sku": "WCO-BOX-003",
+      "name": "Corrugated Shipping Box Medium",
+      "description": "Double-wall corrugated cardboard parcel box for medium electronics orders.",
+      "priceCents": 4500,
+      "specifications": {
+        "flute": "BC-double",
+        "material": "kraft"
+      },
+      "widthMillimeters": 240,
+      "heightMillimeters": 160,
+      "lengthMillimeters": 320,
+      "weightGrams": 285,
+      "barcodes": ["4820001000035"],
+      "photoUrl": "https://res.cloudinary.com/demo/image/upload/v1/wco/shipping-box-m.jpg"
+    },
+    {
+      "sku": "WCO-TAPE-004",
+      "name": "Acrylic Packing Tape 48mm",
+      "description": "Clear low-noise acrylic carton sealing tape, 66 meters per roll.",
+      "priceCents": 6500,
+      "specifications": {
+        "rollLengthMeters": "66",
+        "adhesive": "acrylic"
+      },
+      "widthMillimeters": 110,
+      "heightMillimeters": 48,
+      "lengthMillimeters": 110,
+      "weightGrams": 165,
+      "barcodes": ["4820001000042"],
+      "photoUrl": "https://res.cloudinary.com/demo/image/upload/v1/wco/packing-tape.jpg"
+    },
+    {
+      "sku": "WCO-DRAFT-005",
+      "name": "Тримач настільний алюмінієвий",
+      "description": "Складана підставка для планшета або смартфона (чернетка без фото та штрихкоду).",
+      "priceCents": 62000,
+      "specifications": {
+        "material": "aluminum"
+      },
+      "widthMillimeters": 100,
+      "heightMillimeters": 35,
+      "lengthMillimeters": 130,
+      "weightGrams": null,
+      "barcodes": [],
+      "photoUrl": null
+    },
+    {
+      "sku": "WCO-DRAFT-006",
+      "name": "Barcode Scanner Wrist Strap",
+      "description": "Replacement elastic wrist lanyard for handheld warehouse scanners (missing dimensions).",
+      "priceCents": 18000,
+      "specifications": {
+        "material": "nylon"
+      },
+      "widthMillimeters": null,
+      "heightMillimeters": null,
+      "lengthMillimeters": null,
+      "weightGrams": 35,
+      "barcodes": ["4820001000066"],
+      "photoUrl": null
+    }
+  ],
+  "customers": [
+    {
+      "externalCode": "CUST-UA-101",
+      "name": "ТОВ Розетка Партнер",
+      "phone": "+380671234567",
+      "address": "м. Київ, просп. Степана Бандери, 6"
+    },
+    {
+      "externalCode": "CUST-UA-102",
+      "name": "ФОП Ковальчук Андрій",
+      "phone": "+380509876543",
+      "address": "м. Львів, вул. Городоцька, 174"
+    },
+    {
+      "externalCode": "CUST-EN-103",
+      "name": "Dnipro Tech Retail Ltd",
+      "phone": "+380931112233",
+      "address": "Dnipro, Naberezhna Peremohy St, 44"
+    }
+  ],
+  "initialMovements": [
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-USB-001",
+      "fromLocationCode": null,
+      "toLocationCode": "RCV-DOCK-01",
+      "quantity": 50,
+      "type": "receive",
+      "actorUsername": "demo-receiver",
+      "reason": "Initial inbound receipt #RCV-001"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-USB-001",
+      "fromLocationCode": "RCV-DOCK-01",
+      "toLocationCode": "A-01-01-01",
+      "quantity": 50,
+      "type": "putaway",
+      "actorUsername": "demo-receiver",
+      "reason": "Put-away from receiving dock to primary storage bin"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-PWR-002",
+      "fromLocationCode": null,
+      "toLocationCode": "RCV-DOCK-01",
+      "quantity": 30,
+      "type": "receive",
+      "actorUsername": "demo-receiver",
+      "reason": "Initial inbound receipt #RCV-002"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-PWR-002",
+      "fromLocationCode": "RCV-DOCK-01",
+      "toLocationCode": "A-01-01-02",
+      "quantity": 20,
+      "type": "putaway",
+      "actorUsername": "demo-receiver",
+      "reason": "Partial put-away to storage bin A-01-01-02"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-PWR-002",
+      "fromLocationCode": "A-01-01-02",
+      "toLocationCode": "A-01-02-01",
+      "quantity": 5,
+      "type": "transfer",
+      "actorUsername": "demo-labeler",
+      "reason": "Rebalance overflow stock to adjacent rack"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-BOX-003",
+      "fromLocationCode": null,
+      "toLocationCode": "RCV-DOCK-01",
+      "quantity": 40,
+      "type": "receive",
+      "actorUsername": "demo-receiver",
+      "reason": "Initial inbound receipt #RCV-003"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-BOX-003",
+      "fromLocationCode": "RCV-DOCK-01",
+      "toLocationCode": "A-01-02-01",
+      "quantity": 40,
+      "type": "putaway",
+      "actorUsername": "demo-receiver",
+      "reason": "Put-away corrugated boxes to storage"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-TAPE-004",
+      "fromLocationCode": null,
+      "toLocationCode": "RCV-DOCK-01",
+      "quantity": 25,
+      "type": "receive",
+      "actorUsername": "demo-receiver",
+      "reason": "Initial inbound receipt #RCV-003"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-TAPE-004",
+      "fromLocationCode": "RCV-DOCK-01",
+      "toLocationCode": "A-01-01-01",
+      "quantity": 25,
+      "type": "putaway",
+      "actorUsername": "demo-receiver",
+      "reason": "Put-away packing tape rolls"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-DRAFT-005",
+      "fromLocationCode": null,
+      "toLocationCode": "RCV-DOCK-01",
+      "quantity": 12,
+      "type": "receive",
+      "actorUsername": "demo-receiver",
+      "reason": "Draft item intake awaiting photo and weight completion"
+    },
+    {
+      "warehouseCode": "KYIV-01",
+      "itemSku": "WCO-USB-001",
+      "fromLocationCode": null,
+      "toLocationCode": "A-01-01-01",
+      "quantity": 2,
+      "type": "adjustment",
+      "actorUsername": "demo-admin",
+      "reason": "Approved opening cycle count surplus"
+    }
+  ]
+}
