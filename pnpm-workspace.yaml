@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  esbuild: true
+
+overrides:
+  rollup: "npm:@rollup/wasm-node@^4.69.3"
