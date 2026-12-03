@@ -6,6 +6,7 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
+      "workerd": "./src/index.workerd.ts",
       "default": "./src/index.ts"
     },
     "./schema": {
@@ -21,7 +22,7 @@
     "test:integration": "vitest run .integration.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "db:seed": "tsx src/seed.ts",
+    "db:seed": "tsx src/seed-cli.ts",
     "db:reset": "tsx src/reset.ts"
   },
   "dependencies": {

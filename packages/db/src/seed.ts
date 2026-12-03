@@ -5,7 +5,7 @@ import {
   itemStatusFromFields,
   type PresetRoleKey,
 } from "@wco/shared";
-import { createDb, type Database } from "./client";
+import type { Database } from "./client.types";
 import {
   customers,
   itemBarcodes,
@@ -87,9 +87,6 @@ export interface SeedDataset {
 }
 
 type TransactionHandle = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-const DEFAULT_DATABASE_URL =
-  "postgresql://postgres:postgres@localhost:5432/wco";
 
 const ROLE_DISPLAY_NAMES: Record<PresetRoleKey, string> = {
   manager: "Manager",
@@ -615,6 +612,28 @@ async function applyStockLevelDelta(
     });
 }
 
+function resolveMovementLocationId(
+  locationIdByWarehouseAndCode: Map<string, string>,
+  warehouseCode: string,
+  locationCode: string | null,
+  fieldName: "fromLocationCode" | "toLocationCode",
+  movementIndex: number,
+): string | null {
+  if (locationCode === null) {
+    return null;
+  }
+
+  const locationId = locationIdByWarehouseAndCode.get(
+    `${warehouseCode}:${locationCode}`,
+  );
+  if (!locationId) {
+    throw new Error(
+      `Unknown ${fieldName} "${locationCode}" for warehouse "${warehouseCode}" in initialMovements[${movementIndex}]`,
+    );
+  }
+  return locationId;
+}
+
 async function applyInitialMovements(
   tx: TransactionHandle,
   params: {
@@ -655,28 +674,40 @@ async function applyInitialMovements(
     }
 
     const warehouseId = params.warehouseIdByCode.get(movementSeed.warehouseCode);
-    const itemId = params.itemIdBySku.get(movementSeed.itemSku);
-    const actorUserId =
-      params.userIdByUsername.get(movementSeed.actorUsername) ?? null;
-
-    if (!warehouseId || !itemId) {
+    if (!warehouseId) {
       throw new Error(
-        `Invalid warehouse or item reference in initialMovements[${index}]`,
+        `Unknown warehouseCode "${movementSeed.warehouseCode}" in initialMovements[${index}]`,
       );
     }
 
-    const fromLocationId =
-      movementSeed.fromLocationCode !== null
-        ? (params.locationIdByWarehouseAndCode.get(
-            `${movementSeed.warehouseCode}:${movementSeed.fromLocationCode}`,
-          ) ?? null)
-        : null;
-    const toLocationId =
-      movementSeed.toLocationCode !== null
-        ? (params.locationIdByWarehouseAndCode.get(
-            `${movementSeed.warehouseCode}:${movementSeed.toLocationCode}`,
-          ) ?? null)
-        : null;
+    const itemId = params.itemIdBySku.get(movementSeed.itemSku);
+    if (!itemId) {
+      throw new Error(
+        `Unknown itemSku "${movementSeed.itemSku}" in initialMovements[${index}]`,
+      );
+    }
+
+    const actorUserId = params.userIdByUsername.get(movementSeed.actorUsername);
+    if (!actorUserId) {
+      throw new Error(
+        `Unknown actorUsername "${movementSeed.actorUsername}" in initialMovements[${index}]`,
+      );
+    }
+
+    const fromLocationId = resolveMovementLocationId(
+      params.locationIdByWarehouseAndCode,
+      movementSeed.warehouseCode,
+      movementSeed.fromLocationCode,
+      "fromLocationCode",
+      index,
+    );
+    const toLocationId = resolveMovementLocationId(
+      params.locationIdByWarehouseAndCode,
+      movementSeed.warehouseCode,
+      movementSeed.toLocationCode,
+      "toLocationCode",
+      index,
+    );
 
     await tx.insert(stockMovements).values({
       id: movementId,
@@ -767,39 +798,5 @@ export async function seedDatabase(
       organizationId,
       warehouseId: firstWarehouseId,
     };
-  });
-}
-
-async function runSeedCli(): Promise<void> {
-  const { readFileSync } = await import("node:fs");
-  const { fileURLToPath } = await import("node:url");
-
-  const seedJsonUrl = new URL("../../../data/seed.json", import.meta.url);
-  const seedData = JSON.parse(
-    readFileSync(fileURLToPath(seedJsonUrl), "utf8"),
-  ) as SeedDataset;
-
-  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
-  const { db, close } = createDb(databaseUrl, "node");
-  try {
-    const result = await seedDatabase(db, seedData);
-    console.log(
-      `Database seeded successfully (organizationId=${result.organizationId}, warehouseId=${result.warehouseId}).`,
-    );
-  } finally {
-    await close();
-  }
-}
-
-const isMainModule =
-  typeof process !== "undefined" &&
-  Array.isArray(process.argv) &&
-  typeof process.argv[1] === "string" &&
-  /(?:^|[\\/])seed\.ts$/.test(process.argv[1]);
-
-if (isMainModule) {
-  runSeedCli().catch((error: unknown) => {
-    console.error("Failed to seed database:", error);
-    process.exitCode = 1;
   });
 }

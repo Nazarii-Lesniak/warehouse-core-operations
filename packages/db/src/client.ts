@@ -1,17 +1,11 @@
 import { Pool as NeonPool } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
-import { drizzle as drizzleNode, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle as drizzleNode } from "drizzle-orm/node-postgres";
 import { Pool as PgPool } from "pg";
+import type { Database, DbClient, DbDriver } from "./client.types";
 import * as schema from "./schema/index";
 
-export type DbDriver = "node" | "neon-ws";
-
-export type Database = NodePgDatabase<typeof schema>;
-
-export interface DbClient {
-  readonly db: Database;
-  readonly close: () => Promise<void>;
-}
+export type { Database, DbClient, DbDriver } from "./client.types";
 
 /**
  * Creates a Drizzle PostgreSQL client backed by either standard `pg` (`node`)

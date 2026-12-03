@@ -364,4 +364,59 @@ describe("schema, migrations, constraints, and deterministic seed", () => {
       await db.delete(items).where(eq(items.id, insertedBoundary[0].id));
     }
   });
+
+  it("throws explicit errors when initialMovements contains unresolved location codes or actorUsername", async () => {
+    const baseInvalidSeed = (
+      override: Partial<SeedDataset["initialMovements"][number]>,
+      slug: string,
+    ): SeedDataset => ({
+      ...seedData,
+      organization: {
+        name: "Invalid Reference Test Org",
+        slug,
+      },
+      initialMovements: [
+        {
+          ...seedData.initialMovements[0]!,
+          ...override,
+        },
+      ],
+    });
+
+    await expect(
+      seedDatabase(
+        db,
+        baseInvalidSeed(
+          { fromLocationCode: "MISSING-BIN-99" },
+          "invalid-from-location-test",
+        ),
+      ),
+    ).rejects.toThrow(/Unknown fromLocationCode "MISSING-BIN-99"/);
+
+    await expect(
+      seedDatabase(
+        db,
+        baseInvalidSeed(
+          { toLocationCode: "MISSING-BIN-88" },
+          "invalid-to-location-test",
+        ),
+      ),
+    ).rejects.toThrow(/Unknown toLocationCode "MISSING-BIN-88"/);
+
+    await expect(
+      seedDatabase(
+        db,
+        baseInvalidSeed(
+          { actorUsername: "missing-user" },
+          "invalid-actor-test",
+        ),
+      ),
+    ).rejects.toThrow(/Unknown actorUsername "missing-user"/);
+
+    const leakedOrgs = await db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.slug, "invalid-from-location-test"));
+    expect(leakedOrgs).toHaveLength(0);
+  });
 });
