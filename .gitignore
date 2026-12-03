@@ -5,3 +5,11 @@ node_modules/
 .DS_Store
 *.log
 .worktrees/
+.turbo/
+.next/
+*.tsbuildinfo
+apps/web/next-env.d.ts
+apps/web/public/sw.js*
+apps/web/public/swe-worker*.js*
+apps/web/playwright-report/
+apps/web/test-results/

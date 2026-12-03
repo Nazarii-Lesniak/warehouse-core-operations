@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "@wco/ui/tokens.css";
+@source "../../../../packages/ui/src";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+}
