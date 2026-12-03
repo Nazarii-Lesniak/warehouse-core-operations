@@ -1,0 +1,367 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createDb,
+  customers,
+  itemBarcodes,
+  items,
+  locations,
+  memberRoles,
+  members,
+  organizations,
+  roles,
+  seedDatabase,
+  stockLevels,
+  stockMovements,
+  warehouses,
+  zones,
+  type Database,
+  type SeedDataset,
+} from "../index";
+import { migrateDatabase } from "../migrate";
+
+const DATABASE_URL =
+  process.env.DATABASE_URL ??
+  "postgresql://postgres:postgres@localhost:5432/wco";
+
+const seedDataPath = resolve(import.meta.dirname, "../../../../data/seed.json");
+const seedData = JSON.parse(readFileSync(seedDataPath, "utf8")) as SeedDataset;
+
+function getPostgresErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
+  if ("code" in error && typeof error.code === "string") {
+    return error.code;
+  }
+  if ("cause" in error) {
+    return getPostgresErrorCode(error.cause);
+  }
+  return undefined;
+}
+
+describe("schema, migrations, constraints, and deterministic seed", () => {
+  let db: Database;
+  let close: () => Promise<void>;
+  let seededIds: { organizationId: string; warehouseId: string };
+
+  beforeAll(async () => {
+    await migrateDatabase(DATABASE_URL);
+    const client = createDb(DATABASE_URL, "node");
+    db = client.db;
+    close = client.close;
+
+    await seedDatabase(db, seedData);
+    seededIds = await seedDatabase(db, seedData);
+  });
+
+  afterAll(async () => {
+    if (close) {
+      await close();
+    }
+  });
+
+  it("enables the pg_trgm extension", async () => {
+    const result = await db.execute<{ extname: string }>(
+      sql`SELECT extname FROM pg_extension WHERE extname = 'pg_trgm'`,
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]?.extname).toBe("pg_trgm");
+  });
+
+  it("contains zero abbreviated qty or desc columns in the public schema", async () => {
+    const qtyResult = await db.execute<{ column_name: string }>(
+      sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name ~ '(^|_)qty($|_)'`,
+    );
+    expect(qtyResult.rows).toHaveLength(0);
+
+    const descResult = await db.execute<{ column_name: string }>(
+      sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name ~ '(^|_)desc($|_)'`,
+    );
+    expect(descResult.rows).toHaveLength(0);
+  });
+
+  it("provisions pg_trgm GIN indexes on items(name, sku) and locations(code)", async () => {
+    const result = await db.execute<{ indexname: string }>(sql`
+      SELECT indexname
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND indexdef ILIKE '%USING gin%'
+        AND indexdef ILIKE '%gin_trgm_ops%'
+    `);
+
+    const indexNames = result.rows.map((row) => row.indexname);
+    expect(indexNames).toEqual(
+      expect.arrayContaining([
+        "items_name_trgm_idx",
+        "items_sku_trgm_idx",
+        "locations_code_trgm_idx",
+      ]),
+    );
+  });
+
+  it("seeds exact counts idempotently across repeated runs", async () => {
+    const orgRows = await db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.id, seededIds.organizationId));
+    expect(orgRows).toHaveLength(1);
+    expect(orgRows[0]?.slug).toBe(seedData.organization.slug);
+
+    const roleRows = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.organizationId, seededIds.organizationId));
+    expect(roleRows).toHaveLength(6);
+    expect(roleRows.every((role) => role.isPreset)).toBe(true);
+
+    const memberRows = await db
+      .select()
+      .from(members)
+      .where(eq(members.organizationId, seededIds.organizationId));
+    expect(memberRows).toHaveLength(seedData.members.length);
+
+    const memberRoleRows = await db
+      .select()
+      .from(memberRoles)
+      .where(eq(memberRoles.organizationId, seededIds.organizationId));
+    expect(memberRoleRows).toHaveLength(seedData.members.length);
+
+    const warehouseRows = await db
+      .select()
+      .from(warehouses)
+      .where(eq(warehouses.organizationId, seededIds.organizationId));
+    expect(warehouseRows).toHaveLength(seedData.warehouses.length);
+
+    const zoneRows = await db
+      .select()
+      .from(zones)
+      .where(eq(zones.warehouseId, seededIds.warehouseId));
+    expect(zoneRows).toHaveLength(seedData.zones.length);
+
+    const locationRows = await db
+      .select()
+      .from(locations)
+      .where(eq(locations.warehouseId, seededIds.warehouseId));
+    expect(locationRows).toHaveLength(seedData.locations.length);
+
+    const itemRows = await db
+      .select()
+      .from(items)
+      .where(eq(items.organizationId, seededIds.organizationId));
+    expect(itemRows).toHaveLength(seedData.items.length);
+
+    const activeItems = itemRows.filter((item) => item.status === "active");
+    const draftItems = itemRows.filter((item) => item.status === "draft");
+    expect(activeItems).toHaveLength(4);
+    expect(draftItems).toHaveLength(2);
+
+    const expectedBarcodesCount = seedData.items.reduce(
+      (sum, item) => sum + item.barcodes.length,
+      0,
+    );
+    const barcodeRows = await db
+      .select()
+      .from(itemBarcodes)
+      .where(eq(itemBarcodes.organizationId, seededIds.organizationId));
+    expect(barcodeRows).toHaveLength(expectedBarcodesCount);
+
+    const customerRows = await db
+      .select()
+      .from(customers)
+      .where(eq(customers.organizationId, seededIds.organizationId));
+    expect(customerRows).toHaveLength(seedData.customers.length);
+
+    const movementRows = await db
+      .select()
+      .from(stockMovements)
+      .where(eq(stockMovements.warehouseId, seededIds.warehouseId));
+    expect(movementRows).toHaveLength(seedData.initialMovements.length);
+  });
+
+  it("matches stock_levels.on_hand_quantity to incoming minus outgoing movement ledger per (item_id, location_id)", async () => {
+    const ledgerResult = await db.execute<{
+      item_id: string;
+      location_id: string;
+      net_quantity: string;
+    }>(sql`
+      SELECT
+        item_id,
+        location_id,
+        SUM(delta)::text AS net_quantity
+      FROM (
+        SELECT item_id, to_location_id AS location_id, quantity AS delta
+        FROM stock_movements
+        WHERE warehouse_id = ${seededIds.warehouseId}
+          AND to_location_id IS NOT NULL
+        UNION ALL
+        SELECT item_id, from_location_id AS location_id, -quantity AS delta
+        FROM stock_movements
+        WHERE warehouse_id = ${seededIds.warehouseId}
+          AND from_location_id IS NOT NULL
+      ) ledger
+      GROUP BY item_id, location_id
+      HAVING SUM(delta) <> 0
+    `);
+
+    const levelRows = await db
+      .select()
+      .from(stockLevels)
+      .where(eq(stockLevels.warehouseId, seededIds.warehouseId));
+
+    const expectedByPair = new Map<string, number>();
+    for (const row of ledgerResult.rows) {
+      expectedByPair.set(
+        `${row.item_id}:${row.location_id}`,
+        Number(row.net_quantity),
+      );
+    }
+
+    const nonZeroLevels = levelRows.filter((row) => row.onHandQuantity !== 0);
+    expect(nonZeroLevels).toHaveLength(expectedByPair.size);
+
+    for (const level of levelRows) {
+      const expected =
+        expectedByPair.get(`${level.itemId}:${level.locationId}`) ?? 0;
+      expect(level.onHandQuantity).toBe(expected);
+      expect(level.reservedQuantity).toBe(0);
+    }
+  });
+
+  it("enforces PostgreSQL CHECK constraints on stock_levels and stock_movements", async () => {
+    const [existingLevel] = await db
+      .select()
+      .from(stockLevels)
+      .where(eq(stockLevels.warehouseId, seededIds.warehouseId))
+      .limit(1);
+
+    expect(existingLevel).toBeDefined();
+    if (!existingLevel) {
+      throw new Error("Expected at least one seeded stock_levels row");
+    }
+
+    let negativeOnHandCode: string | undefined;
+    try {
+      await db.execute(
+        sql`UPDATE stock_levels SET on_hand_quantity = -1 WHERE id = ${existingLevel.id}`,
+      );
+    } catch (error) {
+      negativeOnHandCode = getPostgresErrorCode(error);
+    }
+    expect(negativeOnHandCode).toBe("23514");
+
+    let negativeReservedCode: string | undefined;
+    try {
+      await db.execute(
+        sql`UPDATE stock_levels SET reserved_quantity = -1 WHERE id = ${existingLevel.id}`,
+      );
+    } catch (error) {
+      negativeReservedCode = getPostgresErrorCode(error);
+    }
+    expect(negativeReservedCode).toBe("23514");
+
+    let reservedExceedsOnHandCode: string | undefined;
+    try {
+      await db.execute(
+        sql`UPDATE stock_levels SET reserved_quantity = on_hand_quantity + 1 WHERE id = ${existingLevel.id}`,
+      );
+    } catch (error) {
+      reservedExceedsOnHandCode = getPostgresErrorCode(error);
+    }
+    expect(reservedExceedsOnHandCode).toBe("23514");
+
+    let nonPositiveMovementCode: string | undefined;
+    try {
+      await db.execute(sql`
+        INSERT INTO stock_movements (
+          organization_id,
+          warehouse_id,
+          item_id,
+          to_location_id,
+          quantity,
+          type,
+          reason
+        ) VALUES (
+          ${seededIds.organizationId},
+          ${seededIds.warehouseId},
+          ${existingLevel.itemId},
+          ${existingLevel.locationId},
+          0,
+          'adjustment',
+          'Invalid zero quantity test'
+        )
+      `);
+    } catch (error) {
+      nonPositiveMovementCode = getPostgresErrorCode(error);
+    }
+    expect(nonPositiveMovementCode).toBe("23514");
+  });
+
+  it("enforces PostgreSQL CHECK constraints (>= 0.01) on item dimensions and weight", async () => {
+    let zeroWidthCode: string | undefined;
+    try {
+      await db.execute(sql`
+        INSERT INTO items (
+          organization_id,
+          sku,
+          name,
+          width_millimeters,
+          status
+        ) VALUES (
+          ${seededIds.organizationId},
+          'TEST-INVALID-WIDTH',
+          'Invalid Width Item',
+          0.00,
+          'draft'
+        )
+      `);
+    } catch (error) {
+      zeroWidthCode = getPostgresErrorCode(error);
+    }
+    expect(zeroWidthCode).toBe("23514");
+
+    let zeroWeightCode: string | undefined;
+    try {
+      await db.execute(sql`
+        INSERT INTO items (
+          organization_id,
+          sku,
+          name,
+          weight_grams,
+          status
+        ) VALUES (
+          ${seededIds.organizationId},
+          'TEST-INVALID-WEIGHT',
+          'Invalid Weight Item',
+          0.00,
+          'draft'
+        )
+      `);
+    } catch (error) {
+      zeroWeightCode = getPostgresErrorCode(error);
+    }
+    expect(zeroWeightCode).toBe("23514");
+
+    const insertedBoundary = await db
+      .insert(items)
+      .values({
+        organizationId: seededIds.organizationId,
+        sku: "TEST-VALID-BOUNDARY",
+        name: "Valid Minimum Boundary Item",
+        widthMillimeters: 0.01,
+        heightMillimeters: 0.01,
+        lengthMillimeters: 0.01,
+        weightGrams: 0.01,
+        status: "draft",
+      })
+      .returning({ id: items.id });
+
+    expect(insertedBoundary).toHaveLength(1);
+    if (insertedBoundary[0]) {
+      await db.delete(items).where(eq(items.id, insertedBoundary[0].id));
+    }
+  });
+});
