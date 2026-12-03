@@ -10,7 +10,7 @@ const LOCALE_SEGMENT_PATTERN = /^[a-z]{2}(?:-[a-z]{2})?$/i;
  * Applies next-intl locale routing while bypassing /api and PWA static endpoints
  * and redirecting unsupported locale prefixes cleanly to the default locale.
  */
-export default function middleware(request: NextRequest) {
+export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const segments = pathname.split("/").filter(Boolean);
   const firstSegment = segments[0];
