@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "title": "Warehouse Core Operations",
+    "summary": "Multi-tenant warehouse management for Desk and Floor operations."
+  },
+  "home": {
+    "eyebrow": "Day-0 Foundation Shell",
+    "title": "Warehouse Core Operations",
+    "subtitle": "Light-theme bilingual workspace built with W3C Design Tokens, first-party API proxy, and offline-ready PWA shell.",
+    "statusCardTitle": "Backend API Connectivity",
+    "statusCardSummary": "Requests from the browser travel through the first-party Next.js /api rewrite to keep authentication cookies same-origin.",
+    "healthEndpointLabel": "Health Endpoint",
+    "databaseLabel": "PostgreSQL Status",
+    "databaseOk": "Database ready",
+    "databaseUnavailable": "Database unavailable",
+    "statusChecking": "Checking API connection...",
+    "statusConnected": "API connected",
+    "statusError": "API connection error",
+    "modesCardTitle": "Operational Surfaces",
+    "modesCardSummary": "Designed for both desktop management desks and one-hand mobile warehouse floor execution.",
+    "deskModeTitle": "Desk Mode",
+    "deskModeDetail": "Catalog management, warehouse zones, order release, role permissions, and operational analytics.",
+    "floorModeTitle": "Floor PWA Mode",
+    "floorModeDetail": "Barcode-driven receiving, bin transfers, FIFO picking, packing, and stock counts."
+  },
+  "localeSwitcher": {
+    "label": "Language",
+    "switchToEn": "Switch to English",
+    "switchToUk": "Українська"
+  },
+  "errors": {
+    "UNAUTHORIZED": "Authentication is required to continue.",
+    "FORBIDDEN": "You do not have permission to perform this action.",
+    "VALIDATION_ERROR": "One or more submitted fields are invalid.",
+    "NOT_FOUND": "The requested resource could not be found.",
+    "CONFLICT": "The request conflicts with the current workspace state.",
+    "INSUFFICIENT_STOCK": "Insufficient available stock in storage locations.",
+    "CONSOLIDATION_CUSTOMER_MISMATCH": "Cannot mix packages from different customers in the same consolidation bin.",
+    "INVALID_WS_TICKET": "WebSocket authentication ticket is invalid or expired.",
+    "INTERNAL_ERROR": "An unexpected server error occurred. Please try again."
+  }
+}

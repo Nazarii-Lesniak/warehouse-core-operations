@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
+  esbuild: true
+  workerd: true
+
+overrides:
+  rollup: "npm:@rollup/wasm-node@^4.69.3"
